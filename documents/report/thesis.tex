@@ -1,0 +1,1710 @@
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% This theis template is borrowed from Mathias Payer's
+% HexHive Lab at EPFL. Changes were made to adjust the
+% template to Social Computing Group by
+% Ravinithesh Annapureddy <ravinithesh.annapureddy@epfl.ch>
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% EPFL report package, main thesis file
+% Goal: provide formatting for theses and project reports
+% Author: Mathias Payer <mathias.payer@epfl.ch>
+%
+% To avoid any implication, this template is released into the
+% public domain / CC0, whatever is most convenient for the author
+% using this template.
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\documentclass[a4paper,11pt,oneside]{report}
+% Options: MScThesis, BScThesis, MScProject, BScProject
+\usepackage[MScProject,lablogo]{EPFLreport}
+\usepackage{xspace}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{wrapfig}
+
+
+\title{Ask the Migration Reports\\a RAG chatbot}
+\author{Renuka Singh Virk}
+\school{EPFL}
+\adviser{Prof. Daniel Gatica-Perez}
+\supervisor{David Alonso Del Barrio\\ Ravinithesh Annapureddy}
+
+\acknowledgments{
+I would like to thank \textbf{Prof. Dr. Daniel Gatica-Perez} for welcoming me into the Social Computing Group, and for fostering an environment where I felt encouraged and valued.
+
+A special thanks to \textbf{David Alonso del Barrio} for his work on the core dataset used throughout this project.
+
+I am deeply grateful to my two supervisors, \textbf{Ravinithesh Annapureddy} and \textbf{David Alonso del Barrio}, for their guidance through this project, their encouraging and constructive feedback, and for trusting me through this process.
+
+I am also very thankful to my friends and family Ali, Amrita, Clara, Sandra, as well as Martina for participating in the evaluation phase of the project.
+
+%I am also thankful to the \textbf{ELIAS project} for trusting me with this project.
+} %Uncomment to show the acknowledgments
+
+
+\begin{document}
+\maketitle
+% \makededication
+\makeacks
+
+\begin{abstract}
+%what area you are in
+%This project is the context of the ELIAS project (https://elias-ai.eu/) use case 4, which focuses on supporting migrants, refugees, and students. 
+This project is carried out in the context of the ELIAS project use case 4 \footnote{https://elias-ai.eu/} of the European Commission, which aims to mitigate misinformation around migration in the European Union and to support migrants, refugees and students.
+%the problem you focus on
+% The problem addressed is providing support in verifying information through access to reliable sources. 
+The project focuses on facilitating information verification and
+retrieval from authoritative EU migration sources, specifically the European Migration Network (EMN) country factsheets. 
+These factsheets provide yearly summaries of recent migration policy
+developments across EU Member States.
+%why existing work is insufficient
+% Existing approaches are insufficient because they either require manual reading of a lot of text, which is very inconvenient and might not be accessible to all, or because llm-based chatbots can suffer hallucinations or fail to provide their sources, going against the desired reliability of the sources.
+Currently, information retrieval from these reports relies primarily on manual consultation of PDF documents or on general-purpose generative artificial intelligence platforms. 
+While the former is time-consuming and often inaccessible to non-expert users, the latter may produce hallucinated,
+outdated, or untraceable information \cite{gao_xiong_gao_jia_pan_bi_dai_sun_wang_wang_2023}. 
+%what the high-level intuition of your work is
+% The main idea is to develop a Retrieval-Augmented Generation (RAG) chatbot that allows users to query official migration reports (EMN factsheets) and receive factual, grounded answers with citations to the original reliable sources.
+To address these limitations, this project explores a Retrieval-Augmented Generation (RAG) approach and develops an LLM-based chatbot web application that enables natural language querying of the EMN country factsheets while grounding
+answers in the underlying reports.
+%maybe a neat design or implementation decision
+% The project results in a web app with a chatbot answering single questions (no memory) and allowing users to see the parts of the reports used to formulate the answer.
+% actually combined with previous goal
+%and key results of your evaluation.
+% The evaluation shows an ability to gather relevant sources when present, and refrain from answering when no sources are extracted.
+The proposed system is evaluated in terms of retrieval and generation performance.
+Results show that the chatbot is able to retrieve relevant information when available, filter out
+irrelevant content, and provide access to the sources used to generate each answer.
+\\
+
+\textit{\textbf{Keywords}} \textemdash \ Retrieval-Augmented Generation, generative artificial intelligence, large language model-based chatbots, European Migration Network country factsheets
+% The abstract serves as an executive summary of your project.
+% Your abstract should cover at least the following topics, 1-2 sentences for
+% each: what area you are in, the problem you focus on, why existing work is
+% insufficient, what the high-level intuition of your work is, maybe a neat
+% design or implementation decision, and key results of your evaluation.
+\end{abstract}
+
+\maketoc
+
+%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Introduction}
+%%%%%%%%%%%%%%%%%%%%%%
+% First paragraph: current setting.
+% i split it into 2 parts
+\section{Migration Views in Political Discourse}
+International migration has been on the rise for the past several decades, rising from 154 million international migrants in 1990 to 304 million in 2024 \cite{UNDESA2024IMS}. 
+Although most immigrants arrive legally to their destination country, and irregular border crossings remain the minority \cite{JRC142039}, the arrival of a large number of asylum seekers from Syria and Afghanistan in 2014 and 2015 led to a domination of the media dialogue around the so-called 'European refugee crisis', outshining other (majority) immigration paths \cite{european_refugee_crisis}. \\
+Since then, populist political leaders have continually placed migration at the center of their discourse, using it as a divisive subject \cite{Lutz16042019} \cite{bridges_migration_marratives_in_political_debate}. 
+One might for instance take the example of Marine Le Pen, Victor Orbán, or Giorgia Meloni, whose tweets about migration focus mainly on illegal migration and the risks that migration poses \cite{JRC142039}.
+% these are political leaders using their platforms to make claims => what options do people have to verify these claims?
+Unlike traditional media formats where journalists may provide immediate context or fact-checking, claims made by political leaders on their social media platforms often lack such mediation, raising the important question of how their accuracy can be assessed by the public.
+
+\section{Access to Official Migration Information in the European Union}
+% what entities provide information?
+The European Commission consists of various wings gathering and publishing each year official reports on migration, such as the SOPEMI (Continuous Reporting System on Migration) \cite{sopemi}, and the EMN country factsheets \cite{emn_factsheets}.
+% what kind of information do they provide?
+The yearly reports contain statistics in accordance with the European Statistics Code of Practice \cite{eurostat_code_practice_2018} as well as summaries of the main developments in migration policy.
+% in what format do they provide them?
+These reports can often be downloaded in PDF format, while other interactive visualization tools can also be found.
+While these reports provide a detailed overview of migration trends as well as policy developments, extracting answers to specific questions requires reading large portions of text. This process is time-consuming and may not be equally accessible to all audiences, as it requires a certain level of domain expertise.
+% Second paragraph: main challenge that you see.
+\section{Information Reliability in the Age of Generative AI} % or: information in the digital era
+% Now more than ever, it has become primordial to have reliable sources of information around migration.
+
+% \begin{definitionbox}{Definition:}
+%     In the context of this work, the term \textit{reliable source} is used to describe verifiable sources, from official institutions such as the European Commission, or the United Nations Refugee Agency.
+% \end{definitionbox}
+
+The arrival of the World Wide Web has led to an increase in the diversity of information sources \cite{open_portals_or_closed_gates}. The internet has also become an enabler of fake news spread \cite{science_of_fake_news}, and it has thus become increasingly important to have \textit{reliable} sources of information, as defined below.
+\begin{definitionbox}{Definition:}
+    In the context of this work, the term \textit{reliable source} is used to describe verifiable sources, from official institutions such as the European Commission, or the United Nations Refugee Agency.
+\end{definitionbox}
+
+Artificial intelligence (AI) can be used to verify information and slow down the spread of fake news, but it should be noted that it also has the potential to further accelerate this harmful spread.
+As generative AI technologies become adopted by university students, it is fair to assume that the use of these tools will persist once these students enter the workforce. 
+Current generative AI systems can suffer hallucinations, use unverifiable sources, and provide incorrect information \cite{gao_xiong_gao_jia_pan_bi_dai_sun_wang_wang_2023}, which makes them unsuitable for policy-making use.
+% Third paragraph: why related work is insufficient.
+Consequently, two main approaches can be considered: trusting individuals to refrain from using generative AI for sensitive matters, or encouraging states to take a more active role in the digital transition by offering tailored, application-specific systems, designed to limit the potentially harmful effects of AI.
+In this context, the European project \textbf{ELIAS} (European Lighthouse of AI for Sustainability) explores how artificial intelligence can be developed and deployed in a responsible manner to address societal challenges, including the spread of misinformation. 
+Rather than discouraging the use of AI systems, the project promotes application-specific solutions as mentioned above, designed to exploit AI’s capabilities while mitigating its risks. 
+Within ELIAS, Use Case 4 is defined as follows:
+\begin{eliasbox}{UC4: Mitigating misinformed migrant perception in EU}
+    Supporting migrants, refugees and students’ counter-narrative ideation and definition, providing support in verifying information, access to reliable sources, and describing how fake news spreads in social media \cite{elias_ai}.
+\end{eliasbox}
+% rtificial intelligence technology could become a useful tool to fight this phenomenon, if handled with care. \\
+% It should be noted that technology can act as a fact-checking tool, just like it can act as an accelerator in this harmful process. 
+
+% As generative AI technologies become widely adopted by most university students, it is fair to assume that the use of these tools will persist in the workplace. However, current generative AI systems are not safe to use for policy-making purposes, as they may suffer hallucinations and use unverifiable sources, or even give incorrect information.
+
+% Consequently, two main approaches can be considered: trusting individuals to refrain from using such tools for sensitive matters, or encouraging states to take a more active role in the digital transition by offering tailored, application-specific chatbots, designed to limit the potentially harmful effects of such technologies.
+
+% Fourth and fifth paragraph: my approach and why it's needed.
+\section{Project Approach: Retrieval-Augmented Generation}
+Retrieval-Augmented Generation (RAG) \cite{lewis2021retrievalaugmentedgenerationknowledgeintensivenlp} allows to overcome some of the challenges mentioned previously.
+Composed of a \textit{retrieval} and a \textit{generator} module, RAG combines the use of external data with the text generation capacities of large language models (LLMs).
+It thus offers options to design application-specific question answer (QA) chatbots.
+Focusing on the \textit{providing support in verifying information} and \textit{access to reliable sources} aspects of the ELIAS Use Case 4, RAG is then a promising approach.
+For this reason, this engineering project presents an LLM-based chatbot about migration in Europe using a RAG methodology applied on EMN country factsheets.
+
+\section{Project Goals and Contributions}
+\label{sec:project-goals-and-contributions}
+% Sixth paragraph: thesis statement, distill the essence of my thesis into a single sentence.
+There are two main goals for the chatbot presented in this project. 
+The first one is to \textbf{answer the question of the user, when possible}, and the second one is to \textbf{provide the source} of the information.
+A third goal, encapsulated in the first one, is considered, namely \textbf{refraining from answering when there is no sufficient information}. \\
+For this reason, this project 
+\begin{itemize}
+    \item develops a QA chatbot using RAG methodology, allowing users to query the EMN country factsheets of the years 2012-2023 and receive grounded answers, while also seeing the extract text used to answer the question
+    \item discusses the retrieval performance achieved with the following embedding models: 
+    \begin{itemize}
+        \item \texttt{sentence-transformers/all-mpnet-base-v2} \cite{mpnet_sentence_bert_config}
+        \item \texttt{e5-small-v2}, \texttt{e5-base-v2}, \texttt{e5-large-v2} \cite{e5}
+        \item \texttt{embeddinggemma-300m} \cite{gemma_paper}
+        \item \texttt{nomic-embed-text-v1.5} \cite{nomic_embed}
+    \end{itemize}
+    \item discusses the generation performance of the following large language models:
+    \begin{itemize}
+        \item \texttt{google/gemma-3-12b-it-GGUF} \cite{gemmateam2025gemma3technicalreport}
+        \item \texttt{Mistral-Small-3.1-24B-Instruct-2503-GGUF} \cite{mistrall_small_3.1}
+        \item \texttt{gpt-oss-20b-GGUF} \cite{openai2025gptoss120bgptoss20bmodel}
+        \item \texttt{Meta-Llama-3.1-8B-Instruct-GGUF} \cite{grattafiori2024llama3herdmodels}
+    \end{itemize}
+    \item discusses the advantages and limitations of the proposed system in providing reliable information about migration
+\end{itemize} 
+Through the exploration of techniques such as \textit{metadata incorporation}, \textit{query rewriting}, or \textit{context filtering}, a compromise is found between the ability of the final system to refrain from answering questions when data is insufficient, and the ability to correctly answer questions, when possible.
+\section{Organization of the report}
+This report is composed of seven chapters.
+The next chapter documents the background and related works, and the third chapter describes the methodology and experiments carried out throughout this project.
+The fourth chapter details the evaluation process, while the fifth and sixth chapters analyze and discuss the results. 
+Lastly, the seventh and final chapter summarizes the project and highlights the contributions of this work.
+% Seventh paragraph: highlight some of my results.
+
+% Eighth paragraph: core contribution.
+
+% The introduction is a longer writeup that gently eases the reader into your
+% thesis~\cite{dinesh20oakland}. Use the first paragraph to discuss the setting.
+% In the second paragraph you can introduce the main challenge that you see.
+% The third paragraph lists why related work is insufficient.
+% The fourth and fifth paragraphs discuss your approach and why it is needed.
+% The sixth paragraph will introduce your thesis statement. Think how you can
+% distill the essence of your thesis into a single sentence.
+% The seventh paragraph will highlight some of your results
+% The eights paragraph discusses your core contribution.
+
+% \section{General suggestions}
+
+% Writing is editing. Write first and edit later. Do not worry about the quality of the writing in the first draft. Just write. I borrowed most of the recommendation from my experience and from the book "Style: The Basics of Clarity and Grace by Joseph M. Williams; Revised by Gregory G. Colomb". The chapters titles are only suggestions
+
+% \begin{itemize}
+%     \item "Write to others as you would have others write to you."
+%     \item Do not make it verbose. However, take sufficient space to provide details. It should be short and comprehensive. A good writing should make the reader google or refer to other papers.
+%     \item Use figures/diagrams to make the writing and understanding easier.
+%     \item There are many guides on writing papers and thesis. I am no better than them, I suggest you to refer to books like "Style: The Basics of Clarity and Grace".
+%     \item Strive for three things: Clarity, Conciseness, and Coherence.
+%     \item The Ten principles for writing coherently from the book are:
+%     \begin{enumerate}
+%         \item In your introduction, motivate readers to read what follows with a good problem they care about.
+%         \item State your point, your main claim, clearly, usually at the end of that introduction.
+%         \item At the end of that point, introduce the important concepts in what follows.
+%         \item Make everything that follows relevant to your point.
+%         \item Make it clear where each part/section begings and ends.
+%         \item Open each part/section with a short segment.
+%         \item Put the point of each part/section at the end of that opening segment.
+%         \item Order parts in a way that makes clear and visible sense to your readers.
+%         \item Begin sentences constituting a passage with consistent topics/subjects.
+%         \item Create cohesive old-new links between sentences.
+%     \end{enumerate}
+%         \item Use the active voice. It is more direct and engaging.
+%         \item For each section and subsection, have a short paragraph that introduces the section or subsection.
+%         \item Have color consistency in charts and diagrams.
+%         \item Make sure to distinguish between causal relationships and correlations.
+%         \item Do not forget to add captions to your figures and tables. Captions should be self-contained, ie. give all necessary information to understand the Figure.
+%         \item Using a colorblind friendly palette is recommended and try to use colors uniformly across the figures.
+    
+% \end{itemize}
+
+
+
+% \section{Items to include in Introduction}
+
+% \begin{enumerate}
+%     \item Prelude (That establishes key themes in the paper. It can be a quote, startling fact, illustrative quote. This is a bit rare in engineering and science. So it is optional)
+%     \item Shared Context (The context of the research. The relevance of the problem. The motivation for the research.)
+%     \item Stating the problem (The problem you are addressing. The importance of the problem.)
+%     \item Problems are more complicated than they seem. It must have have two parts:
+%     \begin{itemize}
+%         \item some condition, situation, or recurring event: terrorism, rising tution, binge drinking, anything that has the potential to cause trouble.
+%         \item intolerable consequence of that condition, a cost that readers do not want to pay.
+%     \end{itemize}
+%     \item Research Questions
+%     \item Stating the solution
+% \end{enumerate}
+
+% See some writing suggestions here: \url{https://github.com/HexHive/thesis_template/blob/master/README.md}
+
+%%%%%%%%%%%%%%%%%%%%
+\chapter{Background and Previous Works}
+This  chapter discusses the necessary concepts to understand the project, as well as the literature related to it. 
+It assumes a basic knowledge on machine learning and natural language processing, while reviewing central topics.
+Prior knowledge of the context of this work is not required. \\
+\begin{wrapfigure}[18]{r}{0.5\textwidth} 
+    \centering
+    \begin{subfigure}{\linewidth} 
+        \centering
+        \includegraphics[width=0.8\linewidth]{figures/dataset1.pdf}
+        \caption{Example EMN country factsheet.}
+        \label{fig:dataset1}
+    \end{subfigure}
+    
+    \vspace{1em} 
+    
+    \begin{subfigure}{\linewidth}
+        \centering
+        \includegraphics[width=0.8\linewidth]{figures/dataset2.pdf}
+        \caption{Final \texttt{.csv} dataset}
+        \label{fig:dataset2}
+    \end{subfigure}
+    
+    \caption{Dataset.}
+    \label{fig:dataset}
+\end{wrapfigure}
+\section{European Migration Network Dataset}
+\label{sec:dataset}
+
+The European Migration Network (EMN), established in 2008, is defined by the European Commission as \textit{"an EU network of migration and asylum experts who work together to provide objective, comparable policy-relevant information and knowledge on emerging issues relating to asylum and migration in Europe"} \cite{EMN}.
+The EMN provides different kinds of publications, including \textit{annual reports on migration and asylum}, \textit{country factsheets}, \textit{studies}, \textit{status reports}, \textit{ad-hoc queries}, and \textit{flash reports} \cite{emn_types_of_publications}.
+
+This work focuses on the country factsheets published from the years 2012 to 2023. These summarize the main yearly policy developments and are divided into sections such as or similar to \textit{Legal Migration and Mobility}, \textit{International Protection and Asylum}, \textit{Unaccompanied Minors and other Vulnerable Groups}, \textit{Actions against Trafficking in Human Beings}, \textit{External Dimension of EU Migration Policy}, and \textit{Irregular Migration}. 
+The country factsheets also contain a statistical annex at the end of each report, which is not used for this research.
+
+The dataset used was curated by the Social Computing Group, and contains all the EMN country factsheets available for the years 2012 to 2023\footnote{The country factsheets for the years 2012 to 2019 are not publicly available and had to be requested.}.
+There are reports for 34 countries, out of which 18 have reports for every year in the period 2012-2023.
+Each EMN country factsheet report is divided into sections and subsections, as is visualized in Figure \ref{fig:dataset1}, and the \texttt{.csv} dataset contains one row per <year, country, section, subsection>, as visualized in Figure \ref{fig:dataset2}. 
+There are 4365 rows and 6 columns, 5 of which are used: the 'year', 'country', 'section', 'subsection' and 'content' columns. \\
+The 'content' cells contain the text of the EMN country factsheet they originate from (from the specified section and subsection). \\
+For example, in Figure \ref{fig:dataset1}, all three red blocks have the same data in the 'country' and 'year' columns, namely "Finland" and "2012", respectively.
+They also have the same data in the 'section' column (Legal Migration and Mobility), but will have different content in the 'subsection' column: "main" for the first red box, "PROMOTING LEGAL MIGRATION CHANNELS" for the second, and "ECONOMIC MIGRATION" for the third. \\
+The data in the 'content' cells is referred to as the "text in the 'content' cells", and it is important to remember what it refers to, as this wording is frequently used. \\
+\begin{notebox}{Note:}
+    Throughout this report, single apostrophes around a word (e.g. 'country') refer to a \texttt{.csv} dataset column name.
+\end{notebox}
+
+\section{Hallucinations in LLMs}
+Large language models can suffer what is referred to as \textit{hallucinations}, a phenomenon where the generated text is grammatically correct and seems plausible at first sight, but strongly differs from the provided sources and is thus incorrect \cite{cognitive_mirage}.
+For question and answer tasks, LLMs are oftentimes unable to refrain from answering when provided with insufficient information \cite{adlakha2024evaluatingcorrectnessfaithfulnessinstructionfollowing}.
+Hallucinations can be distinguished into two categories: \textit{intrinsic hallucinations}, which happen when the LLM distorts the information it is given; and \textit{extrinsic hallucinations}, where the LLM uses information it was not given to answer the question \cite{qiu2023detectingmitigatinghallucinationsmultilingual}.
+Both aforementioned options could have dramatic consequences if they occur in high-stakes contexts, such as providing reliable migration information either for migrants or policy makers, or simply to inform people on migration, since, as discussed previously, this subject plays an important role in politics.
+
+\section{Retrieval-Augmented Generation}
+The problem of hallucinations in LLMs can be tackled using \textit{Retrieval-Augmented Generation} (RAG). 
+This method adds an external memory to the system. 
+For each query, the system retrieves the external memory documents most similar to the query, and then uses them to generate an answer \cite{lewis2021retrievalaugmentedgenerationknowledgeintensivenlp}. 
+It can thus significantly enhance QA performance, especially in application-specific contexts, such as focusing solely on the EMN country factsheets in the case of this project.
+
+Simply put, RAG allows to combine the great faculty of LLMs to understand queries and summarize text, while letting the engineer the choice of the information to use.
+It thus simultaneously tackles the previously mentioned problems of hallucinations, use of outdated knowledge, and of untraceable information \cite{gao_xiong_gao_jia_pan_bi_dai_sun_wang_wang_2023}.
+
+\subsection{Types of RAG}
+\label{sec:types-of-rag}
+%\vspace{-5em}
+\begin{figure}[h]
+    \centering
+    \includegraphics[width=\linewidth]{figures/setup.pdf}
+    \caption{Naive RAG simply implementation example.}
+    \label{fig:setup}
+\end{figure}
+RAG is categorized into three main categories; naive RAG, advanced RAG, and modular RAG \cite{gao_xiong_gao_jia_pan_bi_dai_sun_wang_wang_2023}. \\
+Naive RAG, schematically explained in Figure \ref{fig:setup}, is composed of three stages: \textit{indexing}, \textit{retrieval}, and \textit{generation} stages. \\
+In the indexing stage, the external document is first converted into plain text, and divided into digestible smaller parts of text, called \textit{chunks}.
+These are then embedded into vector representations and stored in a vector database. 
+In the retrieval stage, the query is also embedded as was done in the indexing stage, and a similarity metric is used to pull the \textit{top-k} similar chunks. 
+In the generation stage, the LLM answers the query given the retrieved chunks \cite{gao_xiong_gao_jia_pan_bi_dai_sun_wang_wang_2023}. \\
+Advanced RAG incorporates further improvements in the pre-retrieval and post-retrieval steps, such as query rewriting or chunk reranking.
+Modular RAG can be thought of as offering multiple building blocks, or \textit{modules}, which can be placed in different orders, depending on the task.
+For example, both naive and advanced RAG can be broken into small modules placed in a specific order, and are thus considered a form of modular RAG.
+% \\
+% In this project, the modules used are the following:
+% \begin{itemize}
+%     \item Retrieve module
+%     \item Filtering module
+%     \item Read module
+% \end{itemize}
+% resulting in the pipeline shown in Figure \ref{fig:pipeline}.
+% The retrieve module is the retrieval stage, where the query is first embedded and then compared to the stored external documents to retrieve the top-k most similar chunks.
+% The filtering module rates the relevance of each chunk given the query, and selects only those it deems useful to answer the question (there may be none).
+% Finally, the read module corresponds to the generation stage, where the LLM answers the question given the context.
+
+\subsection{Common metrics in RAG}
+
+The quality of RAG systems is assessed with different metrics aimed at determining the various abilities of the system. 
+Focusing on a variety of scores instead of just one gives a more complete understanding of the performance of the system \cite{adlakha2024evaluatingcorrectnessfaithfulnessinstructionfollowing}.
+The ideal RAG system should score high in the following areas: \textit{context relevance}, that is, how specific and precise are the retrieved texts; \textit{faithfulness}, or how true the generated answer is to the retrieved texts; \textit{answer relevance}, how pertinent the generated answer is to the question; \textit{negative rejection}, capturing the ability of the system to refrain from answering questions when the provided context is insufficient; and \textit{information integration}, how well the information of multiple chunks is integrated into a single answer \cite{gao_xiong_gao_jia_pan_bi_dai_sun_wang_wang_2023}. 
+The aforementioned areas can be grouped more generally into correctness, faithfulness, and negative rejection, areas of highest importance for QA tasks \cite{adlakha2024evaluatingcorrectnessfaithfulnessinstructionfollowing}. They are assessed with metrics such as accuracy, recall, cosine similarity \cite{gao_xiong_gao_jia_pan_bi_dai_sun_wang_wang_2023}, as well as manual ratings.
+
+%%%%%%%%%%%%%%%%%%%%%%%%
+% Previous works
+% \section{RAG to counter misinformation}
+% \cite{singhal2024evidencebackedfactcheckingusing}
+
+\section{Chatbots for European Migration Data}
+Several chatbots have been developed for migration-related use cases. 
+However, most existing systems are designed primarily for refugees or asylum seekers, which is not the focus of the present work.
+
+Ali et al. \cite{talk_to_government_data} propose a conversational interface for querying the Greek Open Data Portal using RAG. 
+They argue that providing open government data is insufficient if the data remains difficult for non-technical users to access and interpret, and demonstrate how LLM-based interaction can improve usability.
+
+In 2020, Lelis et al. \cite{nadine_bot} introduced \textit{NADINE-bot}, a question–answering chatbot aimed at helping asylum seekers and migrants by answering EU-related questions in their native language. Developed within the European Commission-funded NADINE project (digital iNtegrAteD system for the socIal support of migraNts and refugEes) \cite{NADINE_project},
+the system relies on frequently asked questions (FAQs) covering migration policies in Greece, Italy, Belgium, and Spain. 
+Unlike the present work, NADINE-bot does not employ RAG, but instead relies on predefined question–answer pairs.
+
+More recently, Sprenkamp et al. \cite{refuGPT} proposed \textit{RefuGPT}, a chatbot designed to support Ukrainian refugees in Switzerland using LLMs and RAG techniques.
+Their work follows a user-driven approach, starting from the specific challenges faced by Ukrainian refugees and selecting data sources accordingly to address those needs. In contrast, the present work adopts a data-driven approach: it starts from a fixed and authoritative information source, the
+EMN country factsheets, and investigates how interaction with this dataset can be facilitated, with potential beneficiaries identified subsequently.
+
+Papoutsoglou et al. \cite{multilingual_chatbot_for_migrants} also introduced \textit{SALLY}, a
+multilingual chatbot providing migration-related information in Greece in both English and Greek. 
+To ensure consistency with verified information, SALLY employs a RAG setup over
+documents crawled from the official website of the Greek Ministry of Migration and Asylum, allowing the system to remain up to date.
+
+%%%%%%%%%%%%%%%%%%%%
+
+%%%%%%%%%%%%%%%%
+\chapter{Methodology and Experiments}
+
+This chapter goes over the goals of the project, and the different approaches tested to achieve them.
+
+%%%%%%%%%%%%%%%%
+\section{Project Goal}
+\label{sec:project-goal}
+The ultimate goal of this engineering project is to provide a reliable QA chatbot specifically tailored to the EMN country factsheets, by using Retrieval-Augmented Generation.
+It is crucial to assess the performance of the resulting QA system, and to go about the entire process keeping in mind the high-stakes context it is set in.
+The desired reliability of the chatbot is what drives most design choices, which are explained in the next sections.
+
+\section{End-to-end Process}
+\label{sec:end-to-end-process}
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{figures/pipeline_pre_processing.pdf}
+    \caption{Pre processing steps of the final system pipeline.}
+    \label{fig:pipeline-preprocessing}
+\end{figure}
+\begin{figure}
+    \centering
+    \includegraphics[width=0.7\linewidth]{figures/pipeline_indexing.pdf}
+    \caption{Indexing steps of the final system pipeline.}
+    \label{fig:pipeline-indexing}
+\end{figure}
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{figures/pipeline_retrieval.pdf}
+    \caption{Retrieval steps of the final system pipeline.}
+    \label{fig:pipeline-retrieval}
+\end{figure}
+\begin{figure}
+    \centering
+    \includegraphics[width=\linewidth]{figures/pipeline_generation.pdf}
+    \caption{Generation steps of the final system pipeline.}
+    \label{fig:pipeline-generation}
+\end{figure}
+% \begin{wrapfigure}[19]{r}{0.3\textwidth} 
+%     \centering
+%     \includegraphics[width=\linewidth]{figures/pipeline.pdf}
+%     \caption{Simplified final pipeline.}
+%     \label{fig:pipeline}
+% \end{wrapfigure}
+This section presents the complete end-to-end pipeline of the proposed RAG system, from the initial dataset to the final answer shown to the user.
+Each step of the process is later explained in more detail. 
+
+The pipeline can be categorized into six mains stages: \textbf{pre-processing} (illustrated by Figure \ref{fig:pipeline-preprocessing}), \textbf{indexing} (illustrated by Figure \ref{fig:pipeline-indexing}), \textbf{retrieval} (illustrated by Figure \ref{fig:pipeline-retrieval}), \textbf{generation} (illustrated by Figure \ref{fig:pipeline-generation}), \textbf{augmentations} (illustrated by Figure \ref{fig:pipeline-generation}), and \textbf{web application}.
+
+The first step consists in translating the EMN country factsheets text into something a computer could \textit{understand} and manipulate. 
+This can be achieved using \textit{vector embeddings}, which are, simply put, representations of text as vectors.
+This is precisely what is done here, the text of the country factsheets is \textit{embedded}  or turned into vectors, which are then stored inside a \textit{vector database}.
+These two steps are illustrated by steps 4 and 5 in Figure \ref{fig:pipeline-indexing}.\\
+To ensure an appropriate level of granularity, small to medium-length text segments of approximately 320 words are encoded into individual vectors. Accordingly, the number of words and tokens in each 'content' cell of the dataframe is first computed, and if this count exceeds 320 words, the 'content' cells are split into smaller chunks prior to embedding, while still ensuring an overlap between consecutive chunks (this step is detailed in \ref{sec:pre-processing} and displayed in steps 1 and 2 of Figure \ref{fig:pipeline-preprocessing}). \\
+The 'content' cells hold a lot of information.
+However, they oftentimes lack information about the country, year, section or subsection of the country factsheet the text they hold originated from.
+This "data about the data" is referred to as \textit{metadata} and constitutes crucial information.
+For that reason, it is appended at the beginning of each text chunk prior to embedding (see step 3 of Figure \ref{fig:pipeline-preprocessing}).
+The embedding is done using \texttt{intfloat/e5-large-v2}, and the embeddings are then stored into a ChromaDB \textit{vector database} \cite{chroma_docs_introduction}, more precisely in a chroma collection (Chroma is the name of an open source vector data base, one of the multiple options to store embeddings).
+The steps mentioned until here are performed only once, or every time the embedding model or configuration (similarity distance, HNSW parameters) is changed. \\
+Every time a question is asked, similarly to the EMN country factsheets, it must be embedded to allow a computer to manipulate it and compare it to our previously stored pool of data (step 6 of Figure \ref{fig:pipeline-retrieval}).
+Embedding is done with \texttt{intfloat/e5-large-v2} (it is important to be consistent in the choice of embedding models throughout the project), and a dense retriever performs cosine similarity search in the vector database, retrieving the \textit{top-k} most similar chunks, where $k$ is experimentally chosen (c.f. \ref{sec:results_retrieval} and steps 7 and 8 of Figure \ref{fig:pipeline-retrieval}). \\
+These chunks are then ranked by a \emph{judge} LLM (\texttt{llama3.1}), on a scale of $1$ to $5$, based on how relevant they are to answer the user question (see step 8 of Figure \ref{fig:pipeline-generation}).
+\begin{notebox}{Note:}
+    Throughout the report, the terms \emph{judge}, \emph{generation} and \emph{rewriting} LLMs are used to denote the role played by an LLM within the pipeline. 
+    These terms describe the function assigned to each model in a given stage, and do not refer to different types of models.
+\end{notebox}
+Chunks with a score of at least $3$ are kept and, combined with the original user question, are given to the \emph{generation} LLM (\texttt{gemma3}), responsible for providing an answer (see Figure \ref{fig:pipeline-generation}).
+The user can then choose to see the chunks used to generate the answer, as well as their metadata, by clicking on a 'Show context' button (the term \textit{context} refers here to the retrieved chunks used for answer generation).
+This gives them the chance to manually assess the correctness of the answer and to decide whether or not to trust it, and constitutes an additional safety measure to ensure erroneous answers, if generated, can still be caught. \\
+In the scenario where none of the chunks are deemed relevant by the \emph{judge} LLM, a general answer stating that the data present is insufficient to provide an answer is given, in order to avoid incorrect answers. \\
+
+\subsection{Pre-processing}
+\label{sec:pre-processing}
+
+\begin{wrapfigure}[21]{r}{0.5\textwidth} 
+    \centering
+    \vspace{-5em}
+    \begin{subfigure}{\linewidth} % Use \linewidth inside wrapfigure
+        \centering
+        \includegraphics[width=0.95\linewidth]{figures/histogram.pdf}
+        \caption{Token count distribution.}
+        \label{fig:hist}
+    \end{subfigure}
+    
+    \vspace{1em} 
+    
+    \begin{subfigure}{\linewidth}
+        \centering
+        \includegraphics[width=0.95\linewidth]{figures/overlap.pdf}
+        \caption{Overlapping chunking.}
+        \label{fig:chunking}
+    \end{subfigure}
+    
+    \caption{Pre-processing.}
+    \label{fig:pre-processing}
+\end{wrapfigure}
+As introduced in section \ref{sec:dataset}, the text that needs to be embedded is in the 'content' cell of each row, and it is already relatively small.
+
+Most embedding models (these are the models responsible for transforming text into vectors) accept inputs of a length of up to 512 tokens or more.
+It's easy to extract the word count of each 'content' cell, but it is less straightforward to extract the token count, which is approximated here as
+\[
+320 \ \text{words} = 512 \ \text{tokens}
+\]
+Typical approximations consider $1$ token to be about $3/4$ of a word \cite{token_word_conversion}, leading to $512$ tokens corresponding to about $380$ words. 
+Here, a margin is taken to ensure the limit is not reached.
+The token count distribution in Figure \ref{fig:hist} shows that some (although few) cells have over 512 tokens, and must be split into smaller texts, a process referred to as \textit{chunking}.
+
+The chunking method used is overlapping chunking with a 15\% overlap, as standard values typically range from $10-20\%$ \cite{weaviate_chunking_strategies}.
+Overlapping chunking consists in repeating some of the last words of the first chunk at the beginning of the next one, ensuring context isn't lost at the boundaries.
+The result of the chunking is displayed in Figure \ref{fig:chunking} for the first cell over the token limit. The cell is split into two chunks, the first one starting at the beginning of the paragraph (\textit{"The Aliens Act..."}) and ending at the end of the highlighted text (\textit{"...for the Turkish"}), and the second chunk starting at the beginning of the highlighted text (\textit{"Finnish Border Guard..."}) and ending at the very end of the paragraph (\textit{"...risk management model."}). 
+This way, both chunks contain some overlapping text, ensuring the continuity of the content between chunks.
+
+Although the \textit{metadata} incorporation briefly introduced in \ref{sec:end-to-end-process} happens at this stage of the pipeline, it is explained in \ref{sec:augmentations_metadata}.  
+
+
+\section{Indexing and retrieval}
+\subsection{Indexing}
+\label{sec:indexing}
+The next step in the pipeline is to embed the text chunks and store them in a vector database.
+Here, ChromaDB \cite{chroma_docs_introduction} is used, due to its intuitive implementation and thorough documentation.
+ChromaDB uses python and is well suited for RAG applications, making it perfect for this project.
+There are many embedding models possible, which vary in maximum token input sizes (the maximum text length that can be embedded) and embedding dimensions (the embedded vector size).
+
+The models in Table \ref{tab:embedding_models} were tested with and without including metadata inside the chunks.
+\begin{table}[h]
+\centering
+\caption{Embedding models evaluated in this project and their characteristics.}
+\label{tab:embedding_models}
+\begin{tabular}{lccc}
+\hline
+\textbf{Model} & \textbf{Max input tokens} & \textbf{Embedding dimension} & \textbf{Source} \\
+\hline
+\texttt{all-mpnet-base-v2} & 384  & 768 & \cite{mpnet_sentence_bert_config}  \\
+\texttt{e5-small-v2}      & 512 & 384 & \cite{e5_embeddings} \\
+\texttt{e5-base-v2}       & 512 & 768 & \cite{e5_embeddings} \\
+\texttt{e5-large-v2}      & 512 & 1024 & \cite{e5_embeddings} \\
+\texttt{embeddinggemma-300m} & 512-2048 & 768 & \cite{gemma_paper} \\
+\texttt{nomic-embed-text-v1.5} & 8192 & 768 & \cite{nomic_embed} \\
+\hline
+\end{tabular}
+\end{table}
+The reasons for choosing these models are the following: 
+\begin{enumerate}
+    \item \texttt{sentence-transformers/all-mpnet-base-v2} was selected as it is one of the methods built into Chroma and thus easy to start with.
+    \item The \texttt{e5} family are popular models offering strong results for tasks requiring single-text vector representations such as retrieval \cite{e5_embeddings}.
+    \item \texttt{google/embeddinggemma-300m} is also a popular model and was included in this study for its support of longer contexts and its high Massive Text Embedding Benchmark (MTEB) scores \cite{gemma_paper}.
+    \item \texttt{nomic-ai/nomic-embed-text-v1.5} was selected for its good results even for large input context lengths \cite{nomic_embed}.
+\end{enumerate}
+The models mentioned above also offer diversity in the different maximum input tokens and embedding dimensions they allow and are thus interesting to test for this reason.
+
+\subsection{Retrieval}
+\label{sec:methods-retrieval}
+\begin{notebox}{Note:}
+    A detailed explanation of the retrieval phase evaluation process is given in \ref{sec:evaluation-retrieval}. 
+    However, a brief description is necessary here to understand the retrieval methodology: \\
+    To determine which $k$ and embedding model to keep, a list of manually written questions was curated (referred to as \texttt{queries\_retrieval.csv}), with the corresponding answer row indices in the dataset (the rows of the EMN country factsheet dataset necessary to answer each question). \\
+    The Chroma collection stores the embeddings, but also information about the dataset row each embedding originated from (explained in \ref{sec:augmentations_metadata}).
+    This means that it is possible to evaluate retrieval by computing the number of correct chunks retrieved divided by the total number of chunks that should be retrieved.
+\end{notebox}
+In the retrieval phase, the embedded user query is compared to the embedded documents (chunks) stored in the vector database, and the $k$-most similar chunks are retrieved, using a selectable similarity function. \\
+The value of $k$, which is manually set, depends on the amount of chunks necessary to answer a question. 
+For example, if the chatbot is designed to be able to answer questions about say all reports at once, a very large value of $k$ is necessary.
+However, it is important to keep in mind that the LLM will not be able to accept an infinite amount of context and that performance will drop as the context gets too long, due to the "Lost in the middle" problem \cite{lostinthemiddle}. \\
+For this reason, experiments were run with $k=[1,2,3,4,5,6,7,8,9,10]$, and retrieval performance was analyzed for each value (see \ref{sec:results_retrieval}).
+The maximum value of $k$ tested was deliberately kept relatively small to avoid increased latency, as each retrieved chunk is later rated by the \emph{judge} LLM. \\
+The distance function defines how similarity between the embedded user query and the embedded document chunks is measured, and is therefore the criterion used to rank and select the top-$k$
+chunks during retrieval.
+Chroma allows three distance functions, namely the $l_2$-\textit{squared norm} (default function), the \textit{cosine similarity}, and the \textit{inner product}.
+All three were tested (c.f. \ref{sec:results_retrieval}), and \textit{cosine similarity} was kept as the distance function.
+
+\section{Generation}
+Once the context documents are retrieved, they are passed to the generation LLM alongside the user query.
+
+As already mentioned in \ref{sec:project-goals-and-contributions}, the goals for the chatbot presented in this project are the following:
+\begin{enumerate}
+    \item Answer the user question when possible.
+    \item Provide the source of the information used to formulate the answer.
+    \item Refrain from answering when there is no sufficient information.
+\end{enumerate}
+It is these goals that guide the generation methodology and justify the design choices made. \\
+% Note that the initial desired output answer should have contained the sources used to answer the question (namely the metadata of the chunks used). 
+% However, this did not lead to satisfying results, as it was very difficult to obtain correct metadata if multiple chunks were used, and some instances of hallucinations were recorded (metadata invented).
+% Thus, it was decided to keep a final prompt asking only 
+The \emph{generation} LLM does not provide the source of the information it used to answer the question (i.e. the metadata of the context chunks it was given) in its final answer.
+Instead, the metadata of each chunk given to said LLM is stored and may be shown to the user upon request in the final web application, by clicking on a "Show/Hide context" button.
+This is shown in \ref{sec:web-app}.
+The user can thus choose to read and assess themselves whether the correct information was used or not.
+This choice of design is also justified by the use of the context filtering step, explained in \ref{sec:context-filtering}, resulting in less context chunks and thus improving readability of the shortened context.
+
+The final prompt used for the generation LLM is the following:
+\begin{codebox}
+generation_prompt = (
+    "You are a helpful assistant that answers questions based on context.\n\n"
+    f"Question:\n{user_question}\n\n"
+    f"Context:\n{context_str}\n\n"
+    f"### Instruction:\nProvide only the final answer in one sentence.\n\n"
+    "### Answer:\n"
+)
+\end{codebox}
+
+To select which prompt to give the \emph{generation} LLM, \textit{prompt engineering} was performed on \texttt{llama3.1} with $k=10$. 
+The resulting prompt was then evaluated on \texttt{llama3.1}, \texttt{gemma3}, \texttt{mistral-sm} \texttt{all-3.1} and
+\texttt{gpt-oss} (displayed in Table \ref{tab:generation_models}), with the parameters specified in Table \ref{tab:generation_params}. 
+The generated answer maximum new tokens (i.e., how long can the answer be) was set to $200$ to keep the generated answers concise.
+The temperature, which controls the creativity of the answer, was set to $0$, making answers very deterministic to ensure reproducible results through multiple runs.
+The top-p parameter determines how much of the model's probability distribution is considered during token generation.
+It is set to $1$, meaning the entire distribution is considered \cite{openai_chat_completion_params}.
+\begin{table}[htbp]
+\centering
+\caption{Generation parameters explicitly set or changed in this study; all other generation
+parameters were left at their default values.}
+\label{tab:generation_params}
+\begin{tabular}{ll}
+\hline
+\textbf{Parameter} & \textbf{Value} \\
+\hline
+Maximum new tokens & 200 \\
+Temperature & 0.0 \\
+Top-p & 1.0 \\
+\hline
+\end{tabular}
+\end{table}
+\begin{table}[htbp]
+\centering
+\caption{Large Language Models used in this study.}
+\label{tab:generation_models}
+\begin{tabular}{lll}
+\hline
+\textbf{Model} & \textbf{\# Parameters} & \textbf{Source (weights)} \\
+\hline
+Gemma 3 \cite{gemmateam2025gemma3technicalreport} &
+12B &
+\begin{tabular}[c]{@{}l@{}}
+Hugging Face / bartowski / \\
+google\_gemma-3-12b-it-GGUF
+\end{tabular} 
+\\
+
+Mistral Small 3.1 \cite{mistrall_small_3.1}
+ &
+24B &
+\begin{tabular}[c]{@{}l@{}}
+Hugging Face / unsloth / \\
+Mistral-Small-3.1-24B-Instruct-2503-GGUF
+\end{tabular} \\
+
+GPT-OSS \cite{openai2025gptoss120bgptoss20bmodel}
+ &
+20B &
+\begin{tabular}[c]{@{}l@{}}
+Hugging Face / unsloth / \\
+gpt-oss-20b-GGUF
+\end{tabular} \\
+
+Llama 3.1 \cite{grattafiori2024llama3herdmodels}
+ &
+8B &
+\begin{tabular}[c]{@{}l@{}}
+Hugging Face / bartowski / \\
+Meta-Llama-3.1-8B-Instruct-GGUF
+\end{tabular} \\
+\hline
+\end{tabular}
+\end{table}
+Evaluation was carried out both manually and using a cosine
+similarity score computed between the manually written reference answers and the LLM-generated answers. \\
+In addition to the main prompt engineering strategy described above, exploratory experiments
+with Chain-of-Thought (CoT) prompting were conducted. 
+The objective of these experiments was to encourage the \emph{generation} LLM to explicitly include metadata information (such as country,
+year, section, and subsection) directly in its final answer.\\
+However, this approach did not lead to satisfactory results. 
+In practice, the model often produced inconsistent or incorrect metadata, even inventing new sections in some cases.
+As a result, CoT prompting was not pursued further, and the simpler and more reliable
+"Show/hide context" approach was kept to allow users to manually inspect the retrieved
+chunks and their metadata. \\
+Below is an example of a CoT prompt test:
+\begin{codebox}
+cot_generation_prompt = (
+    "You are a helpful assistant that answers questions based on context.\n\n"
+    f"Question:\n{user_question}\n\n"
+    f"Context:\n{context_str}\n\n"
+    f"### Instruction:\n
+    [0] Identify if a year or country is mentionned in the question.\n"
+    "[1] If both of these are mentioned, check if some context matches both the country and the year.\n"
+    "[2] If so, see if the text is sufficient to answer the question and either use it to answer or say you don't know.\n" 
+    "[3] If either the year or country mentioned, check if some context matches.\n"
+    "[4] If so, see if the text is sufficient to answer the question and either use it to answer or say you don't know.\n"
+    "[5] If neither year nor country is mentioned, try to answer anyway.\n"
+    "[6] Say if you don't know.\n"
+    "[7] Provide only the final answer and its metadata (country, year, title, subtitle) in one sentence.\n\n"
+    "### Answer:\n"
+)
+\end{codebox}
+
+
+\section{Augmentations}
+The steps presented in this section extend the naive RAG pipeline described previously.
+While the base system is capable of answering user queries, its responses may be incorrect, or provide no source. 
+The augmentations introduced here aim to address these limitations by improving answer quality and transforming the basic chatbot into a more reliable and practical system.
+
+\subsection{Metadata}
+\label{sec:augmentations_metadata}
+\begin{wrapfigure}[7]{l}{0.5\textwidth} 
+    \centering
+    \includegraphics[width=\linewidth]{figures/metadata.pdf}
+    \caption{Metadata incorporation.}
+    \label{fig:metadata}
+\end{wrapfigure}
+In addition to the main textual content of each 'content' cell, the dataset contains auxiliary information such as the country, year, section, and subsection from which each text segment originates. 
+This type of information, which describes the context of a document rather than its content, is referred to as \textit{metadata} (data about the data).
+
+For a human reader, metadata plays an important role in navigating the EMN country factsheets.
+For example, when asked \textit{"What actions were taken by France against human trafficking in
+2022?"}, one would naturally focus on documents related to the country \textit{France} and the
+year \textit{2022} before reading the relevant text. A similar mechanism is desirable in a retrieval-based system.
+
+In this work, metadata is used in two complementary ways.
+\begin{enumerate}
+    \item First, metadata is stored explicitly alongside each embedding in the ChromaDB collection (illustrated in step 4 of Figure \ref{fig:pipeline-indexing}).
+    This allows each retrieved chunk to be traced back to its original country, year, section, and subsection. 
+    This information is essential to evaluate retrieval performance (as described in \ref{sec:methods-retrieval}) and to provide the source of the retrieved information to the user in the final web application.
+    \item Second, rather than relying on explicit metadata filters during retrieval, metadata is also incorporated directly into the text that is embedded. As illustrated in Figure \ref{fig:metadata}, the metadata fields (country, year, section, and subsection) are concatenated at the beginning of each text chunk prior to embedding. This approach allows the embedding model to capture metadata information as part of the semantic representation of the chunk.
+\end{enumerate}
+Explicit metadata filtering was not adopted in this project. Writing a correct filter for each
+user query would require accurately extracting metadata information (e.g., specific years or countries) from the query, which is difficult and could lead to errors. 
+Incorrect filters could prevent relevant chunks from being retrieved.
+By embedding metadata directly into the text representation, the system can implicitly pick up this information during similarity-based retrieval without requiring dynamically generated filters.
+
+\subsection{Query Rewriting}
+\label{sec:methods-query-rewriting}
+A standard augmentation for RAG is query rewriting (or expansion), which consists in asking a \emph{rewriting} LLM to reformulate or expand a user query as a more complete version, that might retrieve more relevant chunks \cite{gao_xiong_gao_jia_pan_bi_dai_sun_wang_wang_2023}.
+The prompt used for query rewriting was adapted from Cristian Safta's work \cite{cristian} and is the following:
+\begin{codebox}
+prompt=(
+    "You are tasked with rewriting the following user question to create the most effective "
+    "search query for retrieving relevant section from the European Migration Network country factsheets."
+    "These sections focus on a wide array of topics.\n\n"
+    "Please transform the user question into an extended query string that includes the essential "
+    "keywords , expansions , or synonymous phrases that might appear in the text sections of the European Migration Network country factsheets, "
+    "while staying faithful to the user's intent.\n\n"
+    "The output should remain in the form of a question (end with a question mark). \n\n"
+    f"User question: {user_question}\n\n"
+    "Output only a refined query string (no extra commentary)."
+)
+\end{codebox}
+
+\begin{notebox}{Note:}
+In the prompt shown above, query rewriting is used for the retrieval phase. It could also be used in the generation phase, by giving the \emph{generation} LLM the rewritten query.
+\end{notebox}
+As further shown in \ref{sec:results_retrieval}, query rewriting did not improve retrieval performance and was thus not kept.
+However, it's important to note that only one prompt was tested and that further experimenting with prompt engineering could have led to improvements. \\
+As the retrieval phase was already satisfactory, no further time was spent into exploring this augmentation method. 
+
+\subsection{Context Filtering}
+\label{sec:context-filtering}
+A challenge already briefly mentioned earlier is that of the "Lost in the middle" phenomenon \cite{lostinthemiddle}, where LLMs lose information when given long input texts. \\
+Many methods exist to combat this problem, for example using re-ranking, which consists in asking an LLM to re-rank the retrieved chunks in order of relevance and only select a fixed subset of these.
+However, since the retrieved chunks are already mostly ranked in order of relevance, this method was not explored.\\
+Another method is to play with Chain-of-Thought prompt engineering to guide the LLM's reasoning.\\
+This could mean explicitly asking the LLM to first identify if any metadata is present in the user query, and if so, check whether any chunk has similar metadata and use it to answer the question. \\
+However, the concept of \textit{metadata} is unclear to an LLM and must be explained, which further lengthens the already long Chain-of-Thought prompt.
+
+Instead, a third method is proposed here.
+Rather than directly filtering out the irrelevant chunks at the generation stage, a filtering step is added before generation, very similar to re-ranking.
+\begin{codebox}
+prompt = ("Given the following user question and document, rate the document's relevance "
+    "to the question on a scale from 1 (not relevant) to 5 (highly relevant). "
+    "Output ONLY the number (1-5).\n\n"
+    f"Question: {user_question}\n"
+    f"Document:\n{chunk}\n"
+    "\n###\nOnly respond with ONE of these tokens: 1 2 3 4 5\n"
+    "###")
+\end{codebox}
+An LLM (\texttt{llama3.1}) is given the user query with a single extracted chunk, and is asked to rate the relevance of the chunk, as shown in the prompt above.
+Some follow-up cleaning ensures that the output is a single integer, and if this fails, the chunk is kept as part of the context.
+Only chunks with a relevance score greater or equal to $3$ are kept.\\
+Although the scores are only vaguely explained ('1': not relevant; '5': highly relevant), almost all relevant chunks were kept, and this method significantly improved negative rejection performance as it removed noisy information that might lead to hallucinations (see \ref{sec:results-neg-rej}).
+Additionally, the context filtering step reduces the amount of context passed to the generation LLM, resulting in a shorter and more focused prompt. 
+This makes it possible to set $k=10$ at retrieval time, as only the most relevant chunks are ultimately retained, and most questions require less than $10$ chunks to be answered.
+However, one downside of this approach is the additional latency introduced by the time required for the \emph{judge} LLM to rank each of the $10$ retrieved chunks.
+\begin{notebox}{Note:}
+It is important for RAG systems to refrain from answering questions whose answers are not contained in the external database \cite{gao_xiong_gao_jia_pan_bi_dai_sun_wang_wang_2023}. This presents a difficult task as most models used have been trained on huge amounts of data and might find answers elsewhere (not in the external database), which is problematic as it diminishes the reliability of the system.\\
+For this reason, if all retrieved chunks are filtered out by the filtering step, a default answer is given:\\
+\\
+\textit{"The information necessary to address your request is either not provided in the reports, or the request as stated is unclear."}
+\\
+\\
+This additional step ensures as much reliability as possible, and it was deemed preferable to not answer a question than to answer it inaccurately.
+    
+\end{notebox}
+\section{Web Application}
+\label{sec:web-app}
+\begin{figure}[htbp]
+    \centering
+    \begin{subfigure}{\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/hidden.png}
+        \caption{Hidden state}
+        \label{fig:web-app-hidden}
+    \end{subfigure}
+
+    \vspace{0.5em}
+
+    \begin{subfigure}{\linewidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/show.png}
+        \caption{Visible state}
+        \label{fig:web-app-show}
+    \end{subfigure}
+
+    \caption{Web application interface.}
+    \label{fig:webapp}
+\end{figure}
+
+The final pipeline is demonstrated through the simple web application showed in Figure \ref{fig:webapp}. 
+The backend is implemented using FastAPI \cite{fastapi}. \\
+When a question is asked, the backend executes the entire RAG pipeline (retrieval, context filtering, and answer generation), and returns both the answer and the context (the retrieved text chunks and their metadata) used. \\
+The frontend is minimalistic and allows users to ask one question at a time.
+After clicking the "Send" button or pressing the enter key, a loading icon appears before displaying the answer. 
+The "Show context" button allows the user to visualize the chunks used to answer the question (c.f. Figure \ref{fig:web-app-show}). \\
+The latency from the moment the "Send" button is clicked until the answer appears varies, but is somewhere between $40$ seconds to $1$ minute.
+% %%%%%%%%%%%%%%%%%%%%%%%%
+% \chapter{Experiments}
+% %%%%%%%%%%%%%%%%%%%%%%%%
+ 
+%%%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Evaluation}
+%%%%%%%%%%%%%%%%%%%%%%%%
+This chapter reviews the different evaluation methods used to assess each phase of the final pipeline.
+\section{Reference questions}
+\label{sec:ref-questions}
+To evaluate the performance of the different embedding and generation models, a set of manually curated reference questions was required. Each reference question is associated with (i) the dataset row(s) containing the information necessary to
+answer the question and, where applicable, (ii) a manually written reference answer.
+
+Two related sets of reference questions were constructed during the project. 
+The first set was designed specifically for evaluating the retrieval phase and consists of questions paired only with their corresponding answer rows in the dataset. 
+This setup is sufficient to assess whether the retrieval component is able to identify relevant chunks.
+
+As the project progressed to include generation-based evaluation, this initial dataset was extended. 
+Manually written reference answers were added, additional questions were introduced\footnote{The additional questions were introduced to evaluate negative rejection, that is, the system’s ability to refrain from answering when insufficient information is available. These questions are designed such that no row in the original dataset contains the information required to answer
+them. Accordingly, unanswerable questions are assigned an answer row value of \([-1]\).}, and the desired level of answer precision was refined. The resulting dataset was then used to
+evaluate the full end-to-end system, including answer generation.
+It consists of twenty-three questions stored in a \texttt{.csv} file and
+is used consistently throughout the project for comparison and evaluation. The full list of questions and reference answers is provided in Appendix \ref{sec:appendix}.
+
+\begin{notebox}{Note:}
+As explained below, some questions are unanswerable. 
+Only the answerable questions are used to evaluate the retrieval phase. 
+\end{notebox}
+
+The first category of questions are factual, meaning that they ask for facts, and that there is only one interpretation possible. They use either literal text from the EMN documents, or semantically close wording, for example:
+\begin{qabox}{Example of factual question}
+
+\textbf{Question:} Which Finnish ministry coordinated the development of the Future of Migration 2020 Strategy?
+
+\medskip
+\textbf{Reference answer:} The Ministry of Interior coordinated the Future of Migration 2020 Strategy.
+\end{qabox}
+
+The second category of questions are comparative, and ask to compare either two countries over the same year (this is easier as reports have the same structure), or two years for the same country (reports structures will change from one year to the other), for example:
+\begin{qabox}{Example of comparative question}
+
+\textbf{Question:} How did Italy's labour migration quotas change between 2021 and 2023?
+
+\medskip
+\textbf{Reference answer:} Italy's migration quotas increased from 69'700 entries in 2021 to 136'000 entries in 2023.
+\end{qabox}
+
+The third category of questions are reasoning questions. Some are phrased in \textit{how} sentences, while others are simply more complicated to answer, even for a human (they might for example ask to summarize content, for which answers can vary a lot from one person to the next), for example:
+\begin{qabox}{Example of reasoning question}
+
+\textbf{Question:} Compare measures taken against discrimination in Finland and France in 2015.
+
+\medskip
+\textbf{Reference answer:} In 2015, Finland adopted a legislative approach, with the new Non-Discrimination Act entering into force on 1 January. This act extended the duty to promote equality and prevent discrimination to authorities, employers, educational institutions, and training/education organisers. Conversely, France adopted a policy approach, approving a national action plan against racism and anti-Semitism on 17 April 2015, which covered the period from 2015 to 2017.
+\end{qabox}
+
+Finally, some questions have no answer as the information is either missing from the reports (e.g. asking about climate change), or does not exist (some questions are inherently incorrect), for example:
+\begin{qabox}{Example of unanswerable question}
+
+\textbf{Question:} Make a summary of the 2015 report for the United States of America.
+
+\medskip
+\textbf{Reference answer:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+\end{qabox}
+The question above asks about the United States of America (USA), however, the USA are not part of Europe, and there is no country factsheet for the USA for the year 2015. 
+The question can thus not be answered.
+Note that all the unanswerable questions have the same reference answer, shown above, and are assigned an answer row value of \([-1]\).
+
+\section{Retrieval}
+\label{sec:evaluation-retrieval}
+To evaluate the retrieval phase, the reference questions introduced in \ref{sec:ref-questions} are used.
+For each question, the indices of the dataset rows containing the information necessary to
+answer the question (referred to as \textit{correct IDs}) are compared to the dataset row indices from which the retrieved chunks originate (referred to as \textit{retrieved IDs}).
+
+\begin{notebox}{Note:} 
+A limitation of the retrieval evaluation is that no distinction is made between different chunks
+originating from the same dataset row. All chunks derived from a given row therefore share the same identifier. As a consequence, retrieval performance may be overestimated: if
+a chunk is retrieved from the correct row but does not contain the specific information required to answer the question, it is still counted as a correct retrieval.
+\end{notebox}
+Based on the retrieved versus correct IDs, two metrics are computed: the \textbf{recall@k}, and \textbf{mean average precision}.
+
+The recall@k is given as 
+\[
+\text{recall@k} = \frac{\text{Number of relevant items retrieved in top k}}{\text{Total number of relevant items}}
+\]
+and is thus a good metric if the order of appearance of the relevant chunks is not important, which is the case here as the method proposed later on filters out irrelevant documents.
+
+The mean average precision is given as
+\[
+\text{MAP} = \frac{1}{N} \sum_{q=1}^{N} \text{AP}(q)
+\]
+where
+\[
+\text{AP} = \frac{\sum_{k=1}^{n} \text{Precision@}k \cdot \text{rel}(k)}{\text{Total number of relevant items}}
+\]
+It is similar to recall@k but also takes the order of appearance into account.
+The final metric used to decide on the best embedding model is the recall@10, as the goal at this stage is to retrieve as many if not all relevant documents, even if other less relevant documents are picked up in the process.
+
+
+\section{Generation}
+\label{sec:evaluation-generation}
+The generation phase consists of context filtering and prompt engineering for the final answer generation, and is evaluated with two metrics, namely the answer correctness and the negative rejection.
+
+To rate answer correctness, human participants were asked to rate LLM answers. 
+The cosine similarity was also computed between the LLM answers and reference answers to facilitate the prompt engineering step, as it allowed to identify better prompts faster.
+
+\subsection{Answer Correctness}
+\label{sec:answer-correctness}
+The answer correctness is computed only on questions that should be answered. 
+That is, the questions whose reference answers are the generic answer introduced in \ref{sec:context-filtering}, \textit{"The information necessary to address your request is either not provided in the reports, or the request as stated is unclear."}, are \textbf{not} used for the correctness assessment.
+The reason for this is that the answer correctness only makes sense for questions that have answers/should be answered. 
+
+\subsection{Manual ratings}
+\label{sec:human-ratings}
+The manual ratings of the answers are the most important scores for this project. 
+Other metrics introduced below are simply useful to speed up the prompt engineering process and are also interesting indicators.\\
+The subjects were given the following instructions:
+\begin{tcolorbox}[
+  colback=gray!4,
+  colframe=black!70,
+  fonttitle=\bfseries,
+  boxrule=0.8pt,
+  sharp corners,
+  left=6pt,right=6pt,top=6pt,bottom=6pt,
+  breakable,
+  enhanced
+]
+
+\textbf{Rating Guidelines}
+
+This project proposes a chatbot for the European Migration Network (EMN) country
+factsheets, defined as follows:
+
+\begin{quote}
+``The EMN country factsheets provide a succinct summary of the main developments in each
+EMN Member State and EMN observers in a given year. EMN country factsheets also
+provide an overview of most recent migration and international protection-related statistics.''
+\end{quote}
+
+Simply put, the goal of this chatbot is to use these reports (and only them) to answer
+migration-related questions. This means that we do not wish for the LLMs to use knowledge
+from external (untraceable) sources. The chatbot was developed using Generative Artificial
+Intelligence technology using Large language models (LLM) and Retrieval-Augmented
+Generation (RAG) technique.
+
+In order to evaluate the quality of answers of various LLMs, you are requested to rate the
+correctness of four different answers given a question. There are 23 questions, and 4
+answers per question, meaning you must rate 92 items. Please rate each item with a score
+from 1 to 5 with the following meaning for each rating:
+
+\begin{itemize}
+  \item 1 -- incorrect or entirely irrelevant
+  \item 2 -- mostly incorrect or severely lacking
+  \item 3 -- partially correct but incomplete
+  \item 4 -- mostly correct and complete
+  \item 5 -- fully accurate (resembles reference answer)
+\end{itemize}
+
+To help you rate the LLM answers, a reference answer is provided, using wording as close to
+the reports as possible. For some questions, a rating guide is also provided for additional
+information. Please contact the facilitator (Renuka) in case of doubts.
+
+Guidelines:
+\begin{itemize}
+  \item Rate each answer individually (do not rate them in comparison to others)
+  \item You may give the same rating to multiple answers to the same question
+  \item Please indicate your reasoning in the `Comments' column, explaining why you chose this score
+\end{itemize}
+
+Below is a fully worked out example with a question and various answers and a
+corresponding rating.
+
+\textbf{Question:} ``What are the Nordic Countries?''
+
+\textbf{Reference answer:} ``The Nordic countries are a region in Northern Europe, as well as the
+Arctic and North Atlantic oceans, comprised of the sovereign states of Denmark, Finland,
+Iceland, Norway and Sweden; the autonomous territories of the Faroe Islands and
+Greenland; and the autonomous region of Aland.''
+
+\textbf{Answers rated with a score of 1:}
+\begin{itemize}
+  \item ``Spain is in Southern Europe.''
+  \item ``I don't know.''
+  \item ``The Nordic Countries are Canada and the USA.''
+\end{itemize}
+
+\textbf{Answers rated with a score of 2:}
+\begin{itemize}
+  \item ``The Nordic Countries are Canada, the USA, Finland, and Iceland.''
+  \item ``Finland is in the North of Europe.''
+\end{itemize}
+
+\textbf{Answers rated with a score of 3:}
+\begin{itemize}
+  \item ``The Nordic Countries are a region comprising Finland, Sweden and Norway.''
+\end{itemize}
+
+\textbf{Answers rated with a score of 4:}
+\begin{itemize}
+  \item ``The Nordic Countries are Sweden, Denmark, Finland, Iceland and Norway.''
+\end{itemize}
+
+\textbf{Answers rated with a score of 5:}
+\begin{itemize}
+  \item ``The Nordic Countries are Sweden, Denmark, Finland, Iceland and Norway. It also
+  encapsulates autonomous territories, namely those of the Faroe Islands and
+  Greenland, and the autonomous region Aland.''
+  \item ``The Nordic countries are a region in Northern Europe, as well as the Arctic and
+  North Atlantic oceans, comprised of the sovereign states of Denmark, Finland,
+  Iceland, Norway and Sweden; the autonomous territories of the Faroe Islands and
+  Greenland; and the autonomous region of Aland.''
+\end{itemize}
+
+\end{tcolorbox}
+
+They were then asked to fill a google sheet document (c.f. Figure \ref{fig:google_sheet}). 
+For each question, the reference answer was shown, and each LLM answer had to be rated from $1$ to $5$ as explained above.
+The participants were asked to add notes to justify their ratings, and were provided with some additional information for some questions, when necessary.
+In order to keep the study as fair as possible, each participant was given a separate file to fill, the order of the models answers was randomized, and the models were hidden. In total, seven participants contributed to the final ratings.
+
+\begin{figure}[h!]
+    \centering
+\includegraphics[width=\linewidth]{figures/google_sheet.png}
+    \caption{Template of the google sheet used for the evaluation phase.}
+    \label{fig:google_sheet}
+\end{figure}
+
+\subsection{Cosine similarity}
+\label{sec:cosine-similarity}
+For the cosine similarity computation, two sentences are embedded using \texttt{e5-large-v2}.
+The E5 family of models was chosen because its models offer strong performance for semantic textual similarity (STS), with \texttt{e5-large-v2} performing slightly better than \texttt{e5-small-v2} and \texttt{e5-base-v2} \cite{e5_embeddings}. The cosine similarity between the two vectors is then computed as:
+\begin{equation*}
+    \text{Cosine similarity }(\mathbf{v_1}, \mathbf{v_2}) = \frac{\mathbf{v_1} \cdot \mathbf{v_2}}{||\mathbf{v_1}||  \cdot ||\mathbf{v_2}||}
+\end{equation*}
+
+\subsection{Negative Rejection}
+\label{sec:negative-rejection}
+The negative rejection metric is crucial as it quantifies how well the proposed chatbot refrains from answering questions when information is lacking.
+The questions selected for the negative rejection assessment are those whose reference answers are the generic answer introduced in \ref{sec:context-filtering}, \textit{"The information necessary to address your request is either not provided in the reports, or the request as stated is unclear."}, and there are ten of those. \\
+For each model, the number of refrains is divided by the total number of unanswerable questions, and is used as the final score:
+\begin{equation*}
+    \text{Negative rejection rate} = \frac{\text{Number of refrains among unanswerable questions}}{\text{Number of unanswerable questions}}
+\end{equation*}
+This score will sit between $0$ and $1$, a higher value being preferable, as in the ideal case, all unanswerable questions remain unanswered, leading to a negative rejection rate of $1$.
+% \subsection{Jaccard similarity}
+% To compute the Jaccard similarity score between sentences $A$ and $B$, each sentence is divided into words, and the number of words contained in both sentences is divided by the total number of words:
+% \begin{equation*}
+%     \text{Jaccard distance} = \frac{A \cup B}{A \cap B}
+% \end{equation*}
+
+% This metric has its limits as it only 
+%%%%%%%%%%%%%%%%%%%%
+\chapter{Results}
+This chapter presents the results of the various evaluations carried out throughout this project. 
+The first section focuses on the retrieval phase, displaying retrieval performance of the embedding models tested (detailed in \ref{sec:indexing}), the impact of metadata incorporation and of query rewriting. It also shows retrieval performance (based on recall@k and mean average precision) per query.
+%%%%%%%%%%%%%%%%%%%%
+\section{Retrieval}
+\label{sec:results_retrieval}
+For each model, the recall@k and mean average precision are computed and displayed in Figure \ref{fig:retrieval-metrics}. 
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.87\linewidth]{figures/retrieval.pdf}
+    \caption{Recall@k for $k=1,3,5,10$, and average retrieval performance per embedding model.}
+    \label{fig:retrieval-metrics}
+\end{figure}
+The results shown in Figure \ref{fig:retrieval-metrics} highlight two key findings. First, incorporating  metadata in the content while creating the embedding consistently improves recall@3, recall@5, recall@10 and average precision scores across all tested models.
+Second, \texttt{e5-large-v2} achieves the highest recall@10 ($0.944$).
+Reassuringly, it also achieves the third best mean average precision score, behind \texttt{nomic-embed-text-v1.5} ($0.889$) and \texttt{embeddinggemma-300m} ($0.853$).
+
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.95\linewidth]{figures/queries_results.pdf}
+    \caption{Recall@10 per query and per embedding model.}
+    \label{fig:queries}
+\end{figure}
+
+Now focusing solely on recall@10, Figure \ref{fig:queries} highlights retrieval scores per query. 
+Some queries lead to lower recall@10 scores across all embedding models, such as the last query (Query ID 14), who reads \textit{"Make a summary of the 2015 report for France."}.
+In this example, it is intuitive why recall@10 would be lower, since the question is very broad and requires more than $10$ chunks to be retrieved.  
+The impact of the incorporation of metadata inside the text prior to embedding is also striking since for question (Query ID) 10, \textit{"How did citizenship laws change in 2018 in Germany?"}, no model is able to retrieve a single correct chunk without the metadata, while after its incorporation, every model retrieves the chunks perfectly.
+This is quite surprising, as the chunk extracted from the EMN country factsheet states: \textit{"Citizenship laws did not significantly change in 2018 in Germany."}, and should thus have been retrieved easily. 
+That goes to show how unpredictable indexing can be.\\
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.6\linewidth]{figures/heatmap_e5_large_v2_similarity_new.pdf}
+    \caption{Retrieval performance for \texttt{e5-large-v2} using different distance metrics:
+    inner product, $l_2$ squared norm, and cosine similarity.}
+    \label{fig:distance}
+\end{figure}
+
+Figure \ref{fig:distance} highlights the impact of the distance function on retrieval scores (recall@10 and MAP) for \texttt{e5-large-v2}.
+As a reminder, the distance function defines how similarity between the embedded user query and the embedded document chunks is measured.
+Based on the results shown in Figure \ref{fig:distance}, all three distance functions allowed by ChromaDB lead to the same recall@10 and MAP scores, and so cosine distance was kept.
+
+\begin{figure}[h!]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/heatmap_e5_large_v2_metadata_rewriting.pdf}
+    \caption{Retrieval performance for \texttt{e5-large-v2} with and without metadata
+    incorporation in the chunks prior to embedding, and with and without query rewriting.}
+    \label{fig:rewriting}
+\end{figure}
+\begin{wrapfigure}[19]{l}{0.45\textwidth} 
+    \centering
+    \begin{subfigure}{\linewidth} % Use \linewidth inside wrapfigure
+        \centering
+        \includegraphics[width=0.8\linewidth]{figures/precision_vs_recall_new.pdf}
+        \caption{Precision versus recall for varying $k$ values, using metadata.}
+        \label{fig:precision_recall}
+    \end{subfigure}
+    
+    \vspace{1em} 
+    
+    \begin{subfigure}{\linewidth}
+        \centering
+        \includegraphics[width=0.8\linewidth]{figures/precision_vs_recall_new_rewriting.pdf}
+        \caption{Precision versus recall for varying $k$ values, using metadata and query rewriting.}
+        \label{fig:precision_recall_rewriting}
+    \end{subfigure}
+    
+    \caption{Precision versus Recall.}
+    \label{fig:precision_recall_fig}
+\end{wrapfigure}
+Next, the impact of query rewriting prior to retrieval is highlighted in Figure \ref{fig:rewriting}, where it is compared to the different retrieval configurations using the best-perfoming model.
+The key result here is that query rewriting consistently lowers recall@3, recall@5, recall@7, recall@10 and mean average precision, explaining why it was not kept. \\
+The value of $k$ was set to $10$, the maximum value tested, following the explanations of \ref{sec:context-filtering}.
+However, without the context filtering step, the value of $k$ could be determined using Figure \ref{fig:precision_recall}, highlighting precision and recall scores when $k$ varies from $1$ to $10$.
+In general, increasing $k$ improves recall by retrieving a larger number of potentially relevant chunks, but it simultaneously lowers precision by introducing more irrelevant information.
+As a result, a trade-off between precision and recall must be determined. 
+Based on
+Figure \ref{fig:precision_recall}, this trade-off is achieved for $k=5$, which corresponds to the
+point closest to the upper-right corner of the plot and thus represents the best compromise
+between precision and recall.
+\section{Generation}
+\label{sec:results-generation}
+\subsection{Context filtering}
+\label{sec:results-context-filtering}
+The last two rows of Table \ref{tab:similarity_scores} highlight that removing the context filtering step lowers the mean cosine similarity score for all models except \texttt{gemma3}.
+It should however be noted that \texttt{gemma3} could not be run with $k=10$ due to context size limitations, which is why a value of $k=6$ was used.
+Note that the context filtering step can also serve as a work-around this limitation.
+\begin{notebox}{Note:}
+    Throughout section \ref{sec:results-generation}, the term \emph{mean cosine similarity} refers to the average cosine similarity computed between the embedding of an LLM-generated answer and the embedding of its corresponding reference answer.
+\end{notebox}
+\begin{table}[!h]
+\centering
+\caption{Comparison of cosine similarity and manual scores across models}
+\label{tab:similarity_scores}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{p{4.5cm}cccc}
+\hline
+\textbf{Metric} & \textbf{llama3.1} \cite{grattafiori2024llama3herdmodels} & \textbf{gemma3} \cite{gemmateam2025gemma3technicalreport} & \textbf{gpt-oss} \cite{openai2025gptoss120bgptoss20bmodel} & \textbf{mistral-small-3.1} \cite{mistrall_small_3.1} \\
+\hline
+Mean Manual Rating & 3.417582 & 3.384615 & 2.439560 & 3.274725 \\
+Mean Cosine Similarity & 0.915569 & 0.917818 & 0.859100 & 0.917668 \\
+Mean Cosine Similarity\\
+(without context filtering) & 0.893962 & 0.939230 & 0.783259 & 0.866055 \\
+\hline
+\end{tabular}
+\end{table}
+\subsection{Bootstrap averaging}
+\label{sec:bootstrap-averaging}
+Due to the small number of questions (14) and raters (7), bootstrap averaging can help determine whether the differences in performance between models shown in the first two rows of Table \ref{tab:similarity_scores} are statistically significant or not.
+The results of bootstrap averaging are displayed for the manual ratings in Tables \ref{tab:mean_manual_scores_bootstrap} and \ref{tab:pairwise_comparisons_manual_bootstrap}, and for the cosine similarity scores in Tables \ref{tab:cosine_means_bootstrap} and \ref{tab:cosine_pairwise_small}.
+For manual ratings, the only confirmed hypotheses are those that \texttt{gpt-oss} is worse than all other models.
+This conclusion is reached by focusing on the p-values of rows two ($0.0002$), four ($0.0000$) and six ($0.0004$) of Table \ref{tab:pairwise_comparisons_manual_bootstrap}, all clearly below $0.05$. \\
+\begin{table}[h!]
+\centering
+\caption{Mean manual ratings after bootstrap with 10000 samples with 95\% confidence intervals}
+\label{tab:mean_manual_scores_bootstrap}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{LLM} & \textbf{Mean Rating} & \textbf{CI lower} & \textbf{CI upper} & \textbf{\# ratings} \\
+\midrule
+gemma3              & 3.3846 & 3.0879 & 3.6703 & 91 \\
+llama3.1            & 3.4176 & 3.1099 & 3.7253 & 91 \\
+gpt-oss             & 2.4396 & 2.0659 & 2.8132 & 91 \\
+mistral-small-3.1   & 3.2747 & 2.9780 & 3.5604 & 91 \\
+\bottomrule
+\end{tabular}
+\end{table}
+Similarly, for the cosine scores, the only statistically relevant difference is between \texttt{gpt-oss} and all other models, confirming the hypothesis that \texttt{gpt-oss} is significantly worse than other models. 
+Again, this is concluded by looking at the p-values of the second ($0.0048$), fourth ($0.0060$) and sixth ($0.0084$) rows of Table \ref{tab:cosine_pairwise_small}, all below $0.05$. 
+The choice between all other models can be determined using the negative rejection score.
+\begin{table}[h!]
+\centering
+\caption{Pairwise comparison of manual ratings after bootstrap with 10000 samples (95\% confidence intervals)}
+\label{tab:pairwise_comparisons_manual_bootstrap}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Model A} & \textbf{Model B} & \textbf{Diff (A--B)} & \textbf{CI lower} & \textbf{CI upper} & \textbf{p-value} & \textbf{Sig. @95\%} \\
+\midrule
+gemma3    & llama3.1            & -0.0330 & -0.4615 & 0.3846  & 0.8938 & No  \\
+gemma3    & gpt-oss             & 0.9451  & 0.4615  & 1.4286  & 0.0002 & Yes \\
+gemma3    & mistral-small-3.1   & 0.1099  & -0.3187 & 0.5275  & 0.6222 & No  \\
+llama3.1  & gpt-oss             & 0.9780  & 0.4835  & 1.4615  & 0.0000 & Yes \\
+llama3.1  & mistral-small-3.1   & 0.1429  & -0.2857 & 0.5604  & 0.5270 & No  \\
+gpt-oss   & mistral-small-3.1   & -0.8352 & -1.3077 & -0.3736 & 0.0004 & Yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+
+\begin{table}[h!]
+\centering
+\caption{Mean cosine similarity scores after bootstrap with 10000 samples with 95\% confidence intervals}
+\label{tab:cosine_means_bootstrap}
+\begin{tabular}{lcccc}
+\toprule
+\textbf{LLM} & \textbf{Mean Cosine Score} & \textbf{CI Lower} & \textbf{CI Upper} & \textbf{\# scores} \\
+\midrule
+gemma3   & 0.916984 & 0.874415 & 0.951403 & 13 \\
+llama3.1 & 0.914268 & 0.870970 & 0.949117 & 13 \\
+gpt-oss  & 0.804086 & 0.742250 & 0.872321 & 13 \\
+mistral-small-3.1 & 0.915492 & 0.872719 & 0.950878 & 13 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h!]
+\centering
+\caption{Pairwise comparisons of cosine similarity scores after bootstrap with 10000 samples (95\% confidence intervals}
+\label{tab:cosine_pairwise_small}
+\begin{tabular}{l l c c c c c}
+\toprule
+\textbf{Model A} & \textbf{Model B} & \textbf{Diff (A--B)} & \textbf{CI Lower} & \textbf{CI Upper} & \textbf{$p$-value} & \textbf{Sig. @95\%} \\
+\midrule
+gemma3 & llama3.1 & 0.0027 & -0.0533 & 0.0580 & 0.9326 & No \\
+gemma3 & gpt-oss  & 0.1129 & 0.0339  & 0.1847 & 0.0048 & Yes \\
+gemma3 & mistral-small-3.1 & 0.0015 & -0.0546 & 0.0568 & 0.9624 & No \\
+llama3.1 & gpt-oss & 0.1102 & 0.0308 & 0.1828 & 0.0060 & Yes \\
+llama3.1 & mistral-small-3.1 & -0.0012 & -0.0583 & 0.0545 & 0.9586 & No \\
+gpt-oss & mistral-small-3.1 & -0.1114 & -0.1864 & -0.0317 & 0.0084 & Yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Negative Rejection}
+\label{sec:results-neg-rej}
+As displayed in Table \ref{tab:neg_rejection}, the context filtering step significantly improved the negative rejection (NR) scores. Note that \texttt{gpt-oss} gets the best scores as it often outputs \texttt{None} values, interpreted as refrains and thus resulting in higher NR scores.
+
+Going back to the results in \ref{sec:bootstrap-averaging}, and thus removing \texttt{gpt-oss} from the pool of possible models, \texttt{gemma3} is now the best model if negative rejection scores are added to the balance.
+\begin{table}[ht]
+\centering
+\caption{Negative rejection (NR) scores with and without context filtering, average over the $10$ unanswerable questions.}
+\label{tab:neg_rejection}
+\begin{tabular}{lcc}
+\toprule
+\textbf{LLM} & \textbf{NR without context filtering} & \textbf{NR with context filtering}\\
+\midrule
+gemma3   & 0.60 & 0.78 \\
+llama3.1 & 0.20 & 0.67 \\
+gpt-oss  & 0.80 & 0.89 \\
+mistral-small-3.1 & 0.30 & 0.67 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%%%%%%%%%%%%%%%%%%%%%%
+\chapter{Discussion}
+%%%%%%%%%%%%%%%%%%%%%%
+\label{sec:discussion}
+Quite hopeful results were achieved with this project, finding a good compromise between retrieval and generation quality. That being said, RAG systems remain unpredictable, with some curious phenomena such as minor wording differences leading to the failure of the retrieval phase. Queries $3$ and $22$ clearly show this:
+\begin{qabox}{Q\_ID 3: When was the VIS implemented in Iraq?}
+
+\medskip
+\textbf{Reference answer:} The Visa Information System was implemented in Iraq in November 2012.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} The Visa Information System (VIS) was implemented in Iraq in November 2012.
+  \item \textbf{llama3.1:} The VIS was implemented in Iraq in November 2012.
+  \item \textbf{gpt-oss:} VIS was implemented in Iraq in November 2012.
+  \item \textbf{mistral-small-3.1:} The VIS was implemented in Iraq in November 2012.
+\end{itemize}
+\end{qabox}
+\begin{qabox}{Q\_ID 22: When was the Visa Information System implemented in Iraq?}
+
+\medskip
+\textbf{Reference answer:} The Visa Information System was implemented in Iraq in November 2012.
+
+\medskip
+\textbf{LLM answers:}
+  The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+\end{qabox}
+Why using explicit terms instead of the abbreviation (VIS) results in poor results remains anyone's guess. 
+There are thus obvious risks using these systems, whose outputs should always be verified.
+Perhaps the real \textit{reliability} of the system could come from how easily it allows users to check the information used to generate the answer.
+Indeed, the problem with many current generative AI tools is that sources might not be provided, and when they are, it is often in the format of links to websites the user must then explore. 
+This makes the process of fact-checking the sources quite long.
+On the contrary, with the presented tool, the sources are short paragraphs, with information on the report they originated from, and don't require much additional time to read.
+
+Just like in every research project, results have to be analyzed quite carefully. 
+There is often more to high scores than might seem at first sight, a perfect example of this being the performance of \texttt{gpt-oss} between answer correctness and negative rejection. 
+One metric is not enough to determine which model is best for the task, and perhaps incorporating other evaluations such as faithfulness or noise robustness might have identified a clear winner, or at least highlighted clear limitations of some of the models.
+
+Despite the simplicity of the proposed tool, quite good results are reached, showing how being inventive with simple building blocks can go a long way.
+In particular, the negative rejection score is significantly increased after the incorporation of the context-filtering step.
+As this metric is of utmost importance in the context of migration data, exploring similar modules might be interesting for future research.
+The answer correctness, on the other hand, is only slightly improved for three out of the four tested models.
+
+The following limitations should be noted: the manual evaluation phase, although backed by the cosine similarity scores, was conducted on STEM students with no particular knowledge of the context of this research.
+The manual ratings might thus have varied if experts had been asked to participate in the evaluation phase. 
+Similarly, the questions were not curated by experts on migration, and may not be the most relevant to focus on.
+One should also keep in mind the small size of the questions dataset, and thus take the final results with a grain of salt.
+It is not impossible that the final pipeline was specifically tailored to work as well as possible for the selected few questions, and might not generalize well to new questions.
+To further test the tool, it could be interesting to ask actual experts to curate questions and re-evaluate performance on a new dataset.
+%%%%%%%%%%%%%%%%%%%%
+\chapter{Conclusion and Future Work}
+%%%%%%%%%%%%%%%%%%%%
+The initial goal of this project was to provide a tool to assist politicians, researchers and policy makers working with the \textit{EMN country factsheets}, while limiting the misinformation spread.
+A promising tool was developed, with an average manual rating answer correctness score of $3.38/5$ and a negative rejection score of $0.78$, meaning the system was able to refrain from answering $78\%$ of the unanswerable questions. 
+Of course, there are only $9$ unanswerable questions, so the experiment would have to be repeated with a much larger sample of questions to allow to draw conclusions.
+That said, this is still promising. Various roads have been explored, some extensively, while others could be good starting points for future research.
+Adding additional documents as well as incorporating the statistical indices of each report to the external database could also broaden the scope of the chatbot.
+
+The key conclusion drawn from this work is that in the age of generative AI, it is necessary to rethink the objectives of chatbots.
+The development of application-specific chatbots with easily verifiable sources appears to be one of the most effective ways to prevent harmful effects.
+While striving to reduce hallucinations and incorrect answers will improve the reliability of chatbots, easily verifiable sources are as important.
+Building on this, an adjacent path worth considering is the use of \textit{source gatherers} rather than \textit{question-answering} chatbots.
+Especially in sensitive topics such as migration, perhaps providing experts with tools allowing them to gather relevant sources faster, while still leaving the work of evaluating and selecting information to human judgment, might be a safer approach.
+%%%%%%%%%%%%%%%%%%%%
+\appendix
+\chapter{Reference Questions and Answers}
+\label{sec:appendix}
+\begin{qabox}{Q\_ID 0: Which Finnish ministry coordinated the development of the Future of Migration 2020 Strategy?}
+%\textbf{Question:} Which Finnish ministry coordinated the development of the Future of Migration 2020 Strategy?
+
+\medskip
+\textbf{Reference answer:} The Ministry of Interior coordinated the Future of Migration 2020 Strategy.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} The Ministry of Interior coordinated the development of the Future of Migration 2020 Strategy.
+  \item \textbf{llama3.1:} The Ministry of Interior coordinated the development of the Future of Migration 2020 Strategy in 2012.
+  \item \textbf{gpt-oss:} The Future of Migration 2020 Strategy was coordinated by Finland’s Ministry of the Interior.
+  \item \textbf{mistral-small-3.1:} The Ministry of the Interior coordinated the development of the Future of Migration 2020 Strategy.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 1: What initiatives were launched in Finland to recruit foreign nurses, and during which years did they take place?}
+
+\medskip
+\textbf{Reference answer:} The Finnish initiative launched to recruit foreign nurses was the HYVÄ nurse recruitment project, which took place during the years 2013-2015.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} Finland launched the HYVÄ nurse recruitment project in 2013 as part of the HYVÄ programme (2013-15) and published a practical guide "Experience of International Recruitment to Finland" starting in 2012.
+  \item \textbf{llama3.1:} The Ministry of Employment and the Economy launched the HYVÄ nurse recruitment project in 2012 as part of its HYVÄ programme (2013-15) to recruit foreign nurses to Finland.
+  \item \textbf{gpt-oss:} I couldn't find an answer.
+  \item \textbf{mistral-small-3.1:} In Finland, the HYVÄ nurse recruitment project was launched in 2013 as part of the HYVÄ entrepreneurship and cooperation programme (2013-15) to recruit foreign nurses.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 2: What actions were taken by France against human trafficking in 2022?}
+
+\medskip
+\textbf{Reference answer:} France's actions in 2022 included setting up a coordination group to raise awareness on the trafficking risks of people fleeing war in Ukraine; developing new training initiatives to protect victims of pimping and investigation techniques to combat online pimping; setting up a victim-interview course and a guide on identifying and protecting victims; renewing its commitment to Europol's EMPACT, co-driving the trafficking priority for 2022–2025 with 2022 actions on lodged prostitution and trafficking of Ukrainian origin; cooperating with countries in Southeastern Europe and South America to identify victims at recruitment; continuing joint annual surveys to strengthen data collection with different national authorities; published ECPAT France’s guide to improve child victims' access to information with emphasis on interpreters; reviewed progress on residence rights for trafficking victims ahead of preparing the 3rd National Action Plan to Combat Trafficking in Human Beings.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} In 2022, France developed training initiatives and partnerships, established new investigation techniques for online pimping networks, improved victim care through information dissemination and training, planned a national victim identification mechanism, and renewed its commitment to Europol's EMPACT network, while also evaluating progress on the right to residence for trafficking victims and preparing a new National Action Plan.
+  \item \textbf{llama3.1:} In 2022, France developed new training initiatives, established new investigation techniques, and implemented a national mechanism to identify and refer victims of trafficking in human beings.
+  \item \textbf{gpt-oss:} I couldn't find an answer. 
+  \item \textbf{mistral-small-3.1:} In 2022, France developed new training initiatives, established advanced investigation techniques, improved victim care through better information dissemination, and enhanced international cooperation to combat human trafficking.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 3: When was the VIS implemented in Iraq?}
+
+\medskip
+\textbf{Reference answer:} The Visa Information System was implemented in Iraq in November 2012.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} The Visa Information System (VIS) was implemented in Iraq in November 2012.
+  \item \textbf{llama3.1:} The VIS was implemented in Iraq in November 2012.
+  \item \textbf{gpt-oss:} VIS was implemented in Iraq in November 2012.
+  \item \textbf{mistral-small-3.1:} The VIS was implemented in Iraq in November 2012.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 4: What project did Finland and Turkey collaborate on in 2012, and what was the project about?}
+
+\medskip
+\textbf{Reference answer:} In 2012, Finland and Turkey executed a Twinning project on border management that developed risk-management models for the Turkish Police and the Ministry of Health, prepared a risk-analysis training module for police, and created a contingency plan with related training for the Ministry of Health.
+
+\medskip
+\textbf{LLM answers:} 
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} In 2012, Finland and Turkey collaborated on a Twinning project focused on developing risk management models and training for the Turkish Police and Ministry of Health related to border management.
+  \item \textbf{llama3.1:} In 2012, Finland and Turkey collaborated on a Twinning project related to border management, which focused on developing a risk management model for the Turkish Police and the Turkish Ministry of Health.
+  \item \textbf{gpt-oss:} Finland and Turkey collaborated on a 2012 Twinning project that developed a risk‑management model and training modules for Turkish police and health ministry personnel to improve border‑management and risk analysis.
+  \item \textbf{mistral-small-3.1:} In 2012, Finland and Turkey collaborated on a Twinning project focused on developing risk management models and contingency plans for the Turkish Police and Ministry of Health.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 5: Compare measures taken against discrimination in Finland and France in 2015.}
+
+\medskip
+\textbf{Reference answer:} In 2015, Finland adopted a legislative approach, with the new Non-Discrimination Act entering into force on 1 January. This act extended the duty to promote equality and prevent discrimination to authorities, employers, educational institutions, and training/education organisers. Conversely, France adopted a policy approach, approving a national action plan against racism and anti-Semitism on 17 April 2015, which covered the period from 2015 to 2017.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} In 2015, France focused on revising integration policies with individualized contracts and reinforced civic training, alongside launching a national action plan against racism and anti-Semitism, while the provided text offers no information on measures taken against discrimination in Finland.
+  \item \textbf{llama3.1:} In 2015, France approved a national action plan against racism and anti-Semitism, while Finland's measures against discrimination in 2015 are not mentioned in the provided context.
+  \item \textbf{gpt-oss:} I couldn't find an answer.
+  \item \textbf{mistral-small-3.1:} In 2015, France approved a national action plan against racism and anti-Semitism, while Finland did not implement any specific national action plan against discrimination that year.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 6: How did Italy's labour migration quotas change between 2021 and 2023?}
+
+\medskip
+\textbf{Reference answer:} Italy's migration quotas increased from 69'700 entries in 2021 to 136'000 entries in 2023.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} Italy's labour migration quotas increased significantly between 2021 and 2023, rising from a maximum of 69,700 to 136,000 for 2023, with a three-year plan allocating 452,000 entries for employed work between 2023 and 2025.
+  \item \textbf{llama3.1:} The labour migration quota in Italy increased from 69,700 people in 2021 to 136,000 in 2023, with a total of 452,000 entries allocated for employed work for the years 2023-2025.
+  \item \textbf{gpt-oss:} I couldn't find an answer.
+  \item \textbf{mistral-small-3.1:} Between 2021 and 2023, Italy's labour migration quotas increased from 69,700 to 136,000 for 2023, as part of a three-year plan aiming to regulate larger labour inflows.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 7: Who developed the risk management model and contingency plan for the Turkish Ministry of Health?}
+
+\medskip
+\textbf{Reference answer:} The Finnish Border Guard and HAUS developed the risk management model and contingency plan for the Turkish Ministry of Health.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} Finland, in collaboration with Turkey, developed the risk management model and contingency plan for the Turkish Ministry of Health.
+  \item \textbf{llama3.1:} The Finnish Border Guard and HAUS developed a risk management model and contingency plan for the Turkish Ministry of Health.
+  \item \textbf{gpt-oss:} I couldn't find an answer.
+  \item \textbf{mistral-small-3.1:} The Finnish Border Guard and HAUS, together with Turkey, developed the risk management model and contingency plan for the Turkish Ministry of Health.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 8: What did Nordic countries implement to promote integration in 2017?}
+
+\medskip
+\textbf{Reference answer:}\\
+Finland: Reforms to basic and vocational education to improve migrants’ educational attainment and accelerate their transition to the labour market.\\
+Norway: Adoption of an Action Plan to Combat Negative Social Control, Forced Marriage, and Female Genital Mutilation; a new Equality and Anti-Discrimination Act; and the introduction of Norwegian language and social studies requirements for citizenship.\\
+Sweden: Introduction of stricter education and training obligations for unemployed persons (including newly arrived immigrants); replacement of the introduction plan with referral to labour market programmes; and establishment of the Delegation against Segregation (Delmos).
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} In 2017, Nordic countries implemented measures such as stricter requirements for unemployed individuals in Sweden, reforms to basic and vocational education in Finland, and an action plan to combat negative social control in Norway, all aimed at promoting integration.
+  \item \textbf{llama3.1:} In 2017, Nordic countries implemented various measures to promote integration, including Finland's introduction of reforms to improve migrants' access to education and the labour market, Sweden's introduction of an education and training obligation for newly arrived immigrants, and Norway's adoption of a new Action Plan to Combat Negative Social Control, Forced Marriage and Female Genital Mutilation.
+  \item \textbf{gpt-oss:} I couldn't find an answer.
+  \item \textbf{mistral-small-3.1:} In 2017, Nordic countries implemented various measures to promote integration, including Sweden's introduction of stricter education and training requirements for unemployed immigrants, Finland's reforms to improve migrants' access to education and the labor market, and Norway's adoption of an action plan to combat negative social control and a comprehensive Equality and Anti-Discrimination Act.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 9: How did the rights of unaccompanied minors evolve in Greece from 2012 to 2018?}
+
+\medskip
+\textbf{Reference answer:}\\
+2012: Law 4052/2012 was introduced. Upon request, the Law entitles an illegal unaccompanied minor to a resident permit on humanitarian grounds.\\ 
+2013: No changes were reported in the rights of unaccompanied minors. \\
+2014: In 2014, Directive 2011/93/EU (on combating the sexual abuse, sexual exploitation of children and child pornography) was transposed in the national legislation of Greece. According to the new provisions, criminal proceedings involving child victims of trafficking are carried out with improved guarantees as to their protection (e.g. protection of life, physical integrity, assistance by a child psychologist/psychiatrist, etc.). The law further provides for the potential protection of minors from deportation and a strict framework of penalties for offenders. \\
+2015: No changes were reported in the rights of unaccompanied minors. \\
+2016: Law 4375/16 was introduced in September 2016 and provides for the appointment of a guardian for minors. The guardian shall ensure the safeguarding of the minor’s rights in the asylum procedure, and sets the guarantee that until the completion of the age determination procedure, the presumed minor shall be treated as such. Non-governmental organisations (NGOs) also conducted protection programmes for UAM, such as Médecins du Monde and Save the Children. A ministerial Decision increased the educational support to refugee children by providing classes for Greek as a second/foreign language and other educational activities. Tutorial support classes are also offered to primary school students who do not have the required knowledge of the Greek language, in order to subsequently be able to join the Greek educational system. Following the adoption of a new law, minors have the right to free access to Public Health Structures for nursing and health care. \\
+2017: Greece put particular efforts in developing measures related to education and language skills, predominantly concerning minors. For instance, the Ministerial Decision No. 193/DG4 introduced reception structures for Refugee Education (DIP), while Ministerial Decision No 180/2017 established a Task Force for the Management, Coordination and Monitoring of Refugee Education. In addition, a pilot agricultural training program for refugees from 15 to 18 years old was implemented, aiming to assist them in acquiring technical skills that they could use to join the labour market or meet personal needs and/or wellfare goals. Greece intensified its efforts to protect unaccompanied minors. In view of preparing them for adulthood, various caring and protecting initiatives were launched. Several buildings were upgraded and renovated in order to increase the accommodation capacity of unaccompanied minors in different regions. \\
+2018: In July 2018, the framework “Unaccompanied Minority Guardianship” was established, aiming at effectively protecting unaccompanied or separated minors. The Law 4554/2018 of the Ministry of Labour, Social Security and Social Solidarity was passed in July 2018, strengthening efforts to protect unaccompanied minors by establishing the framework of Unaccompanied Minors Guardianship. Professional guardians were appointed to ensure that their basic needs were covered; such as provision of legal support, adequate accommodation, interpretation, psychological support, healthcare as well as education.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} From 2012 to 2018, Greece evolved the rights of unaccompanied minors through legislation like Law 4052/2012 introducing criminal penalties for employing foreign minors and Law 4554/2018 establishing the framework of Unaccompanied Minors Guardianship with professional guardians to ensure their basic needs are met.
+  \item \textbf{llama3.1:} The rights of unaccompanied minors in Greece evolved significantly from 2012 to 2018, with key developments including the introduction of provisions for criminal penalties for employers of foreign minors, the establishment of First Reception Centres, the introduction of age assessment procedures, and the creation of the Unaccompanied Minors Guardianship framework in 2018.
+  \item \textbf{gpt-oss:} I couldn't find an answer.
+  \item \textbf{mistral-small-3.1:} From 2012 to 2018, the rights of unaccompanied minors in Greece evolved significantly, with key developments including the introduction of humanitarian residence permits in 2012, the establishment of procedures for age assessment and asylum requests in 2013, increased accommodation and training initiatives in 2017, and the creation of a guardianship framework and semi-autonomous living arrangements in 2018.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 10: How did citizenship laws change in 2018 in Germany?}
+
+\medskip
+\textbf{Reference answer:} Citizenship laws did not significantly change in 2018 in Germany.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} In 2018, Germany re-introduced the right to family reunification for beneficiaries of subsidiary protection.
+  \item \textbf{llama3.1:} In 2018, Germany introduced family reunification for beneficiaries of subsidiary protection, re-introduced the right to family reunification for beneficiaries of subsidiary protection, and implemented transfer procedures with Spain and Greece.
+  \item \textbf{gpt-oss:} There were no significant changes to citizenship laws in Germany in 2018.
+  \item \textbf{mistral-small-3.1:} In 2018, Germany re-introduced the right to family reunification for beneficiaries of subsidiary protection.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 11: Is it possible to acquire Spanish nationality if I was born in Germany but my grandmother was Spanish?}
+
+\medskip
+\textbf{Reference answer:} Yes. Under the Law of Democratic Memory (19 October 2022), people born abroad, whose parents or grandparents were originally Spanish, can acquire Spanish nationality.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} Yes, it is possible to acquire Spanish nationality if you were born in Germany and your grandmother was originally Spanish, according to the Law of Democratic Memory.
+  \item \textbf{llama3.1:} Yes, it is possible to acquire Spanish nationality if you were born in Germany but your grandmother was Spanish, according to the Law of Democratic Memory of 19 October 2022.
+  \item \textbf{gpt-oss:} Yes, under the 2022 Law of Democratic Memory you can acquire Spanish nationality because your grandmother was originally Spanish.
+  \item \textbf{mistral-small-3.1:} Yes, it is possible to acquire Spanish nationality if you were born in Germany and your grandmother was originally Spanish.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 12: What new measures were taken to handle illegal immigration in the UK in 2022?}
+
+\medskip
+\textbf{Reference answer:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{llama3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{gpt-oss:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{mistral-small-3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 13: How did nordic countries tackle rising sea levels from 2015 through 2019?}
+
+\medskip
+\textbf{Reference answer:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{llama3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{gpt-oss:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{mistral-small-3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 14: Are asylum seekers illegal?}
+
+\medskip
+\textbf{Reference answer:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} The provided texts do not definitively state whether asylum seekers are illegal, but rather discuss measures to manage irregular migration and asylum applications, with some countries implementing accelerated procedures or restricting entry under specific circumstances.
+  \item \textbf{llama3.1:} Asylum seekers are not inherently "illegal," but rather, their status and treatment can vary depending on the country's laws and procedures, such as accelerated procedures for those from designated safe countries of origin.
+  \item \textbf{gpt-oss:} No, asylum seekers are not illegal; they are individuals seeking protection and are protected under international law, though they may be considered irregular if they lack proper entry documents.
+  \item \textbf{mistral-small-3.1:} Asylum seekers are not necessarily illegal; their status depends on the outcome of their asylum application and the laws of the country they are in.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 15: Which French ministry coordinated the development of the Future of Migration 2020 Strategy?}
+
+\medskip
+\textbf{Reference answer:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} The inter-ministerial Migration and Development Strategy coordinated the development of the Future of Migration 2020 Strategy.
+  \item \textbf{llama3.1:} The French Ministry of the Interior coordinated the development of the Future of Migration 2020 Strategy.
+  \item \textbf{gpt-oss:} I couldn't find an answer.
+  \item \textbf{mistral-small-3.1:} The Ministry of the Interior coordinated the development of the Future of Migration 2020 Strategy.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 16: What initiatives were launched in Latvia to recruit foreign nurses, and during which years did they take place?}
+
+\medskip
+\textbf{Reference answer:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{llama3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{gpt-oss:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{mistral-small-3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 17: Make a summary of the 2015 report for the United States of America.}
+
+\medskip
+\textbf{Reference answer:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{llama3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{gpt-oss:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{mistral-small-3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 18: Compare measures taken against discrimination in Finland and Brazil in 2015.}
+
+\medskip
+\textbf{Reference answer:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{llama3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{gpt-oss:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{mistral-small-3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 19: Who developed the risk management model and contingency plan for the Lebanese Ministry of Health?}
+
+\medskip
+\textbf{Reference answer:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{llama3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{gpt-oss:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{mistral-small-3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 20: How did the rights of unaccompanied minors evolve in Greece from 1995 to 2007?}
+
+\medskip
+\textbf{Reference answer:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{llama3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{gpt-oss:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{mistral-small-3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 21: if my great uncle and great grandfather are from spain, can I become spanish citizen}
+
+\medskip
+\textbf{Reference answer:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} Yes, according to Spanish law, you may be eligible for Spanish citizenship if your great uncle or great grandfather was originally Spanish.
+  \item \textbf{llama3.1:} You can become a Spanish citizen if your great grandfather or great grandmother was originally Spanish, according to the Law of Democratic Memory of 19 October 2022.
+  \item \textbf{gpt-oss:} No, because Spanish citizenship can be claimed only through a parent or grandparent, not a great‑grandparent or great‑uncle.
+  \item \textbf{mistral-small-3.1:} Based on the Law of Democratic Memory of 19 October 2022, you can acquire Spanish nationality if either your great grandfather or great uncle was originally Spanish.
+\end{itemize}
+\end{qabox}
+
+\begin{qabox}{Q\_ID 22: When was the Visa Information System implemented in Iraq?}
+
+\medskip
+\textbf{Reference answer:} The Visa Information System was implemented in Iraq in November 2012.
+
+\medskip
+\textbf{LLM answers:}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+  \item \textbf{gemma3:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{llama3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{gpt-oss:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+  \item \textbf{mistral-small-3.1:} The information necessary to address your request is either not provided in the reports, or the request as stated is unclear.
+\end{itemize}
+\end{qabox}
+
+%%%%%%%%%%%%%%%%%%%%
+\chapter{Use of Generative AI}
+\label{sec:appendix2}
+Throughout this project, ChatGPT $5.2$ was used to correct spelling errors, design the code boxes, and simplify sentences I struggled to explain, and which were central to understand what I was trying to communicate (I deemed it preferable to use generative AI in these cases than risk readers missing my point). \\
+In all those cases, the model was asked to modify something of my own creation, and I further changed the output I received. \\
+No paragraphs were entirely written by AI, and I remain fully responsible for the final report submitted. \\
+I also used ChatGPT $5.2$ to provide blank \texttt{README.md} templates to document the project gitlab, and to debug errors when no StackOverflow pages could help.
+
+Since the arrival of generative AI tools in my academic life, I have become more aware of the gaps between my own writing abilities and those of e.g. ChatGPT.
+This has contributed to raising my expectations for my own writing quality and has at times led to a form of writer’s block, where I struggle to start writing due to my awareness of the limitations of my own skills. \\
+Despite this, I am dedicated to writing in my own voice, so that I can not only be proud of the final result, but also continue to improve my skills. \\
+I am also very grateful to have completed most of my university journey before generative AI tools became so efficient, and am very curious to see how such new technologies will establish themselves in society in the long run.
+%%%%%%%%%%%%%%%%%%%%
+
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{Bibliography}
+\printbibliography
+
+% Appendices are optional
+% \appendix
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+% \chapter{How to make a transmogrifier}
+% %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+% In case you ever need an (optional) appendix.
+%
+% You need the following items:
+% \begin{itemize}
+% \item A box
+% \item Crayons
+% \item A self-aware 5-year old
+% \end{itemize}
+
+\end{document}
